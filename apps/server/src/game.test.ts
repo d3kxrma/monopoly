@@ -778,6 +778,20 @@ describe('classic Monopoly rules', () => {
     expect(decks.chance[decks.chance.length - 1].getOutOfJailFree).toBe(true);
   });
 
+  it('draws Chance and Community Chest sequentially in the initial shuffled order across cycles', () => {
+    const decks = createDecks(defaultPack, () => 0.3);
+    (['chance', 'chest'] as const).forEach((deckType) => {
+      const initialOrder = decks[deckType].map((c) => c.message);
+      const firstPass = initialOrder.map(() => drawCard(decks, deckType, defaultPack).message);
+      expect(firstPass).toEqual(initialOrder);
+
+      // Regular cards repeat in the exact same order on the next pass (no mid-game reshuffle).
+      const remainingOrder = decks[deckType].map((c) => c.message);
+      const secondPass = remainingOrder.map(() => drawCard(decks, deckType, defaultPack).message);
+      expect(secondPass).toEqual(remainingOrder);
+    });
+  });
+
   it('moves to nearest railroad with 2x rent and awards $200 when wrapping past GO', () => {
     const state = makeState();
     addPlayer(state, 'p1', { currentTile: 36, accountBalance: 1000 });

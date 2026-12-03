@@ -1,4 +1,5 @@
 import {
+  createDecks,
   sendToLog,
   recordTransaction,
   nextTurn,
@@ -34,6 +35,7 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
       return;
     }
     state.boardState.gameStarted = true;
+    room.decks = createDecks(room.pack);
     sendToLog(state, 'log.gameStarted');
     determineStartingOrder(state);
     io.to(room.id).emit('update', state);

@@ -110,8 +110,12 @@ describe('registerTurnHandlers (restart lobby)', () => {
     expect(roomEmit).toHaveBeenCalledWith('update', room.state);
 
     // Host can immediately start a fresh game with both restored players.
+    const decksBeforeStart = room.decks;
     s1.handlers['start game']();
     expect(room.state.boardState.gameStarted).toBe(true);
+    expect(room.decks).not.toBe(decksBeforeStart);
+    expect(room.decks.chance).toHaveLength(room.pack.chanceCards.length);
+    expect(room.decks.chest).toHaveLength(room.pack.chestCards.length);
   });
 
   it('rejects restart lobby from a non-host player', () => {
