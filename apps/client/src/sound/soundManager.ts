@@ -17,6 +17,10 @@ export const SOUND_VOLUME_KEY = 'soundVolume';
 export const SOUND_MUTED_KEY = 'soundMuted';
 export const DEFAULT_VOLUME = 0.6;
 
+export const MUSIC_VOLUME_KEY = 'musicVolume';
+export const MUSIC_MUTED_KEY = 'musicMuted';
+export const DEFAULT_MUSIC_VOLUME = 0.25;
+
 export interface SoundStorage {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
@@ -25,10 +29,12 @@ export interface SoundStorage {
 export interface SoundSnapshot {
   volume: number;
   muted: boolean;
+  musicVolume: number;
+  musicMuted: boolean;
 }
 
-export const clampVolume = (value: number): number => {
-  if (!Number.isFinite(value)) return DEFAULT_VOLUME;
+export const clampVolume = (value: number, fallback = DEFAULT_VOLUME): number => {
+  if (!Number.isFinite(value)) return fallback;
   return Math.min(1, Math.max(0, value));
 };
 
@@ -104,34 +110,53 @@ const SOUND_PATTERNS: Record<SoundName, ToneSpec[]> = {
   ],
 };
 
+// Warm lounge chord progression (Cmaj7 -> Am7 -> Fmaj7 -> G6) played softly in a loop.
+const MUSIC_BAR_SECONDS = 2.4;
+const MUSIC_CHORDS: number[][] = [
+  [130.81, 261.63, 329.63, 392.0, 493.88],
+  [110.0, 220.0, 261.63, 329.63, 392.0],
+  [87.31, 174.61, 220.0, 261.63, 329.63],
+  [98.0, 196.0, 246.94, 293.66, 329.63],
+];
+
 export function createSoundManager(storage: SoundStorage | undefined = getDefaultStorage()) {
-  const loadVolume = (): number => {
+  const loadNumber = (key: string, fallback: number): number => {
     try {
-      const raw = storage?.getItem(SOUND_VOLUME_KEY);
+      const raw = storage?.getItem(key);
       if (raw !== null && raw !== undefined && raw !== '') {
-        return clampVolume(Number(raw));
+        return clampVolume(Number(raw), fallback);
       }
     } catch {
       // Ignore storage errors.
     }
-    return DEFAULT_VOLUME;
+    return fallback;
   };
 
-  const loadMuted = (): boolean => {
+  const loadBool = (key: string): boolean => {
     try {
-      return storage?.getItem(SOUND_MUTED_KEY) === 'true';
+      return storage?.getItem(key) === 'true';
     } catch {
       return false;
     }
   };
 
   let snapshot: SoundSnapshot = {
-    volume: loadVolume(),
-    muted: loadMuted(),
+    volume: loadNumber(SOUND_VOLUME_KEY, DEFAULT_VOLUME),
+    muted: loadBool(SOUND_MUTED_KEY),
+    musicVolume: loadNumber(MUSIC_VOLUME_KEY, DEFAULT_MUSIC_VOLUME),
+    musicMuted: loadBool(MUSIC_MUTED_KEY),
   };
 
   const listeners = new Set<() => void>();
   let ctx: AudioContext | null = null;
+  let musicGain: GainNode | null = null;
+  let musicFilter: BiquadFilterNode | null = null;
+  let musicTimer: ReturnType<typeof setInterval> | null = null;
+  let chordIndex = 0;
+  let musicActive = false;
+  let unlocked = false;
+  let pageHidden = typeof document !== 'undefined' ? document.hidden : false;
+  let musicPlaying = false;
 
   const notify = () => {
     listeners.forEach((fn) => fn());
@@ -155,12 +180,105 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
     return ctx;
   };
 
+  const ensureMusicBus = (audioCtx: AudioContext): GainNode => {
+    if (!musicGain || !musicFilter) {
+      musicFilter = audioCtx.createBiquadFilter();
+      musicFilter.type = 'lowpass';
+      musicFilter.frequency.setValueAtTime(900, audioCtx.currentTime);
+      musicGain = audioCtx.createGain();
+      musicGain.gain.setValueAtTime(snapshot.musicMuted ? 0 : snapshot.musicVolume, audioCtx.currentTime);
+      musicFilter.connect(musicGain);
+      musicGain.connect(audioCtx.destination);
+    }
+    return musicGain;
+  };
+
+  const updateMusicGain = () => {
+    if (!ctx || !musicGain) return;
+    const target = snapshot.musicMuted ? 0 : snapshot.musicVolume;
+    musicGain.gain.setTargetAtTime(target, ctx.currentTime, 0.05);
+  };
+
+  const scheduleChord = (audioCtx: AudioContext) => {
+    if (!musicFilter) ensureMusicBus(audioCtx);
+    if (!musicFilter) return;
+    const chord = MUSIC_CHORDS[chordIndex % MUSIC_CHORDS.length];
+    chordIndex = (chordIndex + 1) % MUSIC_CHORDS.length;
+    const start = audioCtx.currentTime + 0.02;
+    const duration = MUSIC_BAR_SECONDS;
+
+    chord.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const noteGain = audioCtx.createGain();
+      osc.type = idx === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      const peak = idx === 0 ? 0.12 : 0.055;
+      noteGain.gain.setValueAtTime(0.0001, start);
+      noteGain.gain.exponentialRampToValueAtTime(peak, start + 0.35);
+      noteGain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(noteGain);
+      noteGain.connect(musicFilter!);
+      osc.start(start);
+      osc.stop(start + duration + 0.05);
+    });
+  };
+
+  const stopMusicLoop = () => {
+    if (musicTimer !== null) {
+      clearInterval(musicTimer);
+      musicTimer = null;
+    }
+    musicPlaying = false;
+    if (ctx && musicGain) {
+      musicGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    }
+  };
+
+  const syncMusicPlayback = () => {
+    const shouldPlay = musicActive
+      && unlocked
+      && !pageHidden
+      && !snapshot.musicMuted
+      && snapshot.musicVolume > 0;
+
+    if (!shouldPlay) {
+      stopMusicLoop();
+      return;
+    }
+
+    musicPlaying = true;
+    const audioCtx = ensureContext();
+    if (!audioCtx) return;
+    ensureMusicBus(audioCtx);
+    updateMusicGain();
+
+    if (musicTimer === null) {
+      scheduleChord(audioCtx);
+      musicTimer = setInterval(() => {
+        if (!ctx || ctx.state !== 'running') return;
+        scheduleChord(ctx);
+      }, MUSIC_BAR_SECONDS * 1000);
+    }
+  };
+
   const unlock = () => {
+    unlocked = true;
     ensureContext();
+    syncMusicPlayback();
+  };
+
+  const setMusicActive = (active: boolean) => {
+    musicActive = Boolean(active);
+    syncMusicPlayback();
+  };
+
+  const handleVisibilityChange = (hidden: boolean) => {
+    pageHidden = Boolean(hidden);
+    syncMusicPlayback();
   };
 
   const setVolume = (nextVolume: number) => {
-    const clamped = clampVolume(nextVolume);
+    const clamped = clampVolume(nextVolume, DEFAULT_VOLUME);
     if (clamped === snapshot.volume) return;
     snapshot = { ...snapshot, volume: clamped };
     try {
@@ -184,6 +302,37 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
   };
 
   const toggleMuted = () => setMuted(!snapshot.muted);
+
+  const setMusicVolume = (nextVolume: number) => {
+    const clamped = clampVolume(nextVolume, DEFAULT_MUSIC_VOLUME);
+    if (clamped === snapshot.musicVolume) return;
+    snapshot = { ...snapshot, musicVolume: clamped };
+    try {
+      storage?.setItem(MUSIC_VOLUME_KEY, String(clamped));
+    } catch {
+      // Ignore storage errors.
+    }
+    updateMusicGain();
+    syncMusicPlayback();
+    notify();
+  };
+
+  const setMusicMuted = (nextMuted: boolean) => {
+    const flag = Boolean(nextMuted);
+    if (flag === snapshot.musicMuted) return;
+    snapshot = { ...snapshot, musicMuted: flag };
+    try {
+      storage?.setItem(MUSIC_MUTED_KEY, String(flag));
+    } catch {
+      // Ignore storage errors.
+    }
+    syncMusicPlayback();
+    notify();
+  };
+
+  const toggleMusicMuted = () => setMusicMuted(!snapshot.musicMuted);
+
+  const isMusicPlaying = (): boolean => musicPlaying;
 
   const getSnapshot = (): SoundSnapshot => snapshot;
 
@@ -233,6 +382,12 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
     setVolume,
     setMuted,
     toggleMuted,
+    setMusicVolume,
+    setMusicMuted,
+    toggleMusicMuted,
+    setMusicActive,
+    handleVisibilityChange,
+    isMusicPlaying,
     subscribe,
     unlock,
     play,
@@ -241,7 +396,7 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
 
 export const soundManager = createSoundManager();
 
-// Unlock Web Audio on the first user gesture to respect browser autoplay policies.
+// Unlock Web Audio on the first user gesture and pause music when tab is hidden.
 if (typeof window !== 'undefined') {
   const handleUnlock = () => {
     soundManager.unlock();
@@ -250,6 +405,11 @@ if (typeof window !== 'undefined') {
   };
   window.addEventListener('pointerdown', handleUnlock, { passive: true });
   window.addEventListener('keydown', handleUnlock, { passive: true });
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    soundManager.handleVisibilityChange(document.hidden);
+  });
 }
 
 export const playSound = (name: SoundName): void => soundManager.play(name);

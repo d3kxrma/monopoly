@@ -31,6 +31,7 @@ import { getBackOfCards, type BackCard } from './backOfCards';
 import { t, useLocale } from '../i18n';
 import { useActivePack } from '../packStore';
 import { useToast } from './Toast';
+import { soundManager } from '../sound/soundManager';
 import type { TradeDraftTarget } from '../types';
 
 const reducer = (state: BackCard[], action: CardFlipAction): BackCard[] => {
@@ -58,6 +59,12 @@ function Board() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale, pack]);
+
+  // Start/stop background music while the player is inside a room.
+  useEffect(() => {
+    soundManager.setMusicActive(true);
+    return () => soundManager.setMusicActive(false);
+  }, []);
 
   // The track is laid out in pixels, so follow the board's size.
   const boardRef = useRef<HTMLElement>(null);
