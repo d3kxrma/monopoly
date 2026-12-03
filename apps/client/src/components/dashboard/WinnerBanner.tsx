@@ -4,6 +4,7 @@ import stateContext from '../../internal';
 import Disc from '../Disc';
 import Icon from '../Icon';
 import { t } from '../../i18n';
+import { getHostIdFromState } from '../lobbyHelpers';
 import { useModalMotion } from './useModalMotion';
 import { formatGameDuration } from './GameTimer';
 
@@ -13,7 +14,7 @@ export default function WinnerBanner({ tokensSettled = true }: { tokensSettled?:
     state, socketFunctions, playerId, onLeaveRoom,
   } = useContext(stateContext);
   const { backdropMotion, modalMotion } = useModalMotion();
-  const hostId = state.boardState.players[0];
+  const hostId = getHostIdFromState(state);
   const canRestart = typeof playerId === 'string' && (
     hostId
       ? hostId === playerId

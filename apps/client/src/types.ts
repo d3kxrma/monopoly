@@ -1,5 +1,6 @@
 import type { Socket } from 'socket.io-client';
 import type {
+  BotDifficulty,
   GameState,
   TradeProposalInput,
   ClientToServerEvents,
@@ -34,6 +35,9 @@ export interface SocketFunctions {
   startGame: () => void;
   restartLobby: () => void;
   kickPlayer: (targetId: string) => void;
+  addBot: (difficulty?: BotDifficulty) => void;
+  setBotDifficulty: (targetId: string, difficulty: BotDifficulty) => void;
+  toggleOfflineBot: (targetId: string, enabled: boolean, difficulty?: BotDifficulty) => void;
   becomeSpectator: () => void;
   leaveRoom: () => void;
   buildHouse: (tileID: number) => void;

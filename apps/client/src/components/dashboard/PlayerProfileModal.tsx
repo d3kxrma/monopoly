@@ -21,6 +21,8 @@ export default function PlayerProfileModal({ playerId, onClose }: PlayerProfileM
   const activePlayer = playerId ? state.players[playerId] : undefined;
   const finishedPlayer = playerId ? state.boardState.finishedPlayers[playerId] : undefined;
   const profile = activePlayer ?? finishedPlayer;
+  const isBotControlledProfile = Boolean(profile?.isBot || activePlayer?.botTakeover);
+  const botDifficulty = profile?.botDifficulty ?? 'medium';
 
   useEffect(() => {
     if (!playerId || !profile) return undefined;
@@ -71,7 +73,14 @@ export default function PlayerProfileModal({ playerId, onClose }: PlayerProfileM
               </button>
               <h2 className="modal__title">
                 <Disc name={profile.name} color={profile.color} avatar={profile.avatar} />
-                {profile.name}
+                <span>{profile.name}</span>
+                {isBotControlledProfile
+                  ? (
+                    <span className="tag tag--bot" title={t(`bot.difficulty.${botDifficulty}`)}>
+                      {t('bot.badge')}
+                    </span>
+                  )
+                  : null}
               </h2>
 
               <dl className="modal__facts">
@@ -79,6 +88,18 @@ export default function PlayerProfileModal({ playerId, onClose }: PlayerProfileM
                 <dd>{activePlayer ? formatMoney(activePlayer.accountBalance) : t('players.bankrupt')}</dd>
                 <dt>{t('profile.properties')}</dt>
                 <dd>{ownedTileIds.length}</dd>
+                {isBotControlledProfile
+                  ? (
+                    <>
+                      <dt>{t('bot.difficulty.label')}</dt>
+                      <dd>
+                        {activePlayer?.botTakeover
+                          ? `${t('bot.takeover.active')} (${t(`bot.difficulty.${botDifficulty}`)})`
+                          : t(`bot.difficulty.${botDifficulty}`)}
+                      </dd>
+                    </>
+                  )
+                  : null}
               </dl>
 
               {ownedTileIds.length > 0

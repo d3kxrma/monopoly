@@ -221,12 +221,24 @@
 .player-card {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-m);
   background: var(--surface-2);
   transition: border-color var(--fast), background var(--fast);
+}
+
+.player-card__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
 }
 
 .player-card--active {
@@ -297,6 +309,37 @@
   align-items: flex-end;
 }
 
+.player-card__bot-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+  color: var(--text-dim);
+  transition: color var(--fast), border-color var(--fast), background var(--fast);
+}
+
+.player-card__bot-toggle:hover {
+  border-color: var(--info);
+  color: var(--info);
+}
+
+.player-card__bot-toggle--active {
+  border-color: var(--info);
+  background: color-mix(in srgb, var(--info) 22%, var(--surface-3));
+  color: var(--info);
+}
+
+.player-card__bot-toggle .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
 .player-card__balance {
   font-size: var(--text-l);
   font-weight: 700;
@@ -319,6 +362,11 @@
 @media (max-width: 900px) {
   .players {
     max-height: none;
+  }
+
+  .player-card__bot-toggle {
+    width: 2.25rem;
+    height: 2.25rem;
   }
 }
 

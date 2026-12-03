@@ -512,6 +512,13 @@
   color: var(--bad);
 }
 
+.tag--bot {
+  border-color: color-mix(in srgb, var(--info) 60%, var(--line));
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+  color: var(--info);
+  letter-spacing: 0.03em;
+}
+
 /* ---- Narrow laptops and landscape tablets ---- */
 
 @media (max-width: 1200px) {

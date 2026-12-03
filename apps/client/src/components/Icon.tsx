@@ -24,6 +24,8 @@ const lines: Record<string, string> = {
   hotel: 'M5 21V3h14v18M3 21h18M9 7h.01M15 7h.01M9 11h.01M15 11h.01M10 21v-5h4v5',
   trophy: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1.5 4.5 4 5M16 6h4c0 3-1.5 4.5-4 5M12 14v4M8 21h8M9.5 18h5',
   close: 'M6 6l12 12M18 6L6 18',
+  plus: 'M12 5v14M5 12h14',
+  robot: 'M12 2v4M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM9 13h.01M15 13h.01M9 17h6M2 13h1M21 13h1',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   gavel: 'M13 4l7 7M10 7l7 7M11.5 5.5l-3 3M18.5 12.5l-3 3M12 10l-8 8 2 2 8-8M13 21h8',
   send: 'M4 12l16-7-5 15-4-6zM11 14l9-9',

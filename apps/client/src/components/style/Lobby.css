@@ -3,6 +3,7 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
   max-width: 30rem;
   text-align: center;
 }
@@ -38,19 +39,90 @@
 
 .lobby__players {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-2);
+  width: 100%;
+  max-width: 22rem;
 }
 
 .lobby__player {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 2.35rem;
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: 1.5px solid transparent;
   border-radius: var(--radius-full);
   background: var(--surface-2);
   font-weight: 600;
+}
+
+.lobby__player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby__player-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  flex: none;
+}
+
+.lobby__bot-select {
+  height: 1.55rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lobby__bot-select:hover {
+  border-color: var(--text-dim);
+}
+
+.lobby__bot-difficulty {
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.lobby__add-bot-item {
+  display: flex;
+}
+
+.lobby__add-bot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.35rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-dim);
+  font-weight: 600;
+  transition: color var(--fast), border-color var(--fast), background var(--fast);
+}
+
+.lobby__add-bot:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+}
+
+.lobby__add-bot .icon {
+  width: 1rem;
+  height: 1rem;
 }
 
 .lobby__host {
@@ -107,13 +179,24 @@
   height: 1rem;
 }
 
-/* The roster below the board already lists everyone. */
 @media (max-width: 600px) {
   .lobby {
     gap: var(--space-2);
   }
 
-  .lobby__players {
-    display: none;
+  .lobby__player {
+    flex-wrap: wrap;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-m);
+  }
+
+  .lobby__player-name {
+    flex: 1 1 auto;
+    min-width: 4rem;
+    text-align: left;
+  }
+
+  .lobby__add-bot {
+    border-radius: var(--radius-m);
   }
 }

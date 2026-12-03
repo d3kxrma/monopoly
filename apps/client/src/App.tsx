@@ -40,6 +40,11 @@ const socketFunctions: SocketFunctions = {
   startGame: () => socket.emit('start game', ''),
   restartLobby: () => socket.emit('restart lobby'),
   kickPlayer: (targetId) => socket.emit('kick player', targetId),
+  addBot: (difficulty) => socket.emit('add bot', difficulty),
+  setBotDifficulty: (targetId, difficulty) => socket.emit('set bot difficulty', targetId, difficulty),
+  toggleOfflineBot: (targetId, enabled, difficulty) => (
+    socket.emit('toggle offline bot', targetId, enabled, difficulty)
+  ),
   becomeSpectator: () => socket.emit('become spectator'),
   leaveRoom: () => socket.emit('leave room'),
   buildHouse: (tileID) => socket.emit('build house', tileID),
