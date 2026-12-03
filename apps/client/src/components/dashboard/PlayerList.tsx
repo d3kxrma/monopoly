@@ -1,12 +1,16 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import type { Transaction } from '@monopoly/shared';
 import stateContext from '../../internal';
+import displayPositionsContext from '../../displayPositionsContext';
 import Disc from '../Disc';
 import Icon from '../Icon';
 import EffectsToggle from '../EffectsToggle';
 import LocaleSwitcher from '../LocaleSwitcher';
 import { formatTime, plural, t } from '../../i18n';
 import Balance from './Balance';
+import { formatMoney } from './format';
 import PlayerProfileModal from './PlayerProfileModal';
+import { formatSignedDelta, getLatestTransactionByPlayer } from './transactionDelta';
 
 // The "Players" panel: the active roster (with balances, property counts, badges
 // and a turn marker) plus a "Bankrupt" list once players start dropping out.
@@ -14,8 +18,17 @@ import PlayerProfileModal from './PlayerProfileModal';
 // token has finished walking, rather than the instant the server flips turns.
 export default function PlayerList({ activePlayerId }: { activePlayerId: string }) {
   const { state, playerId } = useContext(stateContext);
+  const { moving } = useContext(displayPositionsContext);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const [shownLatestTx, setShownLatestTx] = useState<Record<string, Transaction>>({});
   const ownedProps = Object.values(state.boardState.ownedProps);
+
+  // Sync the displayed last-transaction badge only when tokens have settled so
+  // an in-progress walk is not spoiled early.
+  useEffect(() => {
+    if (moving.length > 0) return;
+    setShownLatestTx(getLatestTransactionByPlayer(state.boardState.transactions));
+  }, [moving.length, state.boardState.transactions]);
 
   return (
     <section className="panel players">
@@ -36,6 +49,7 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
               } = state.players[player];
               const isCurrent = activePlayerId === player;
               const propertyCount = ownedProps.filter(owned => owned.id === player).length;
+              const lastTx = shownLatestTx[player];
               return (
                 <li
                   key={player}
@@ -52,8 +66,17 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
                 >
                   <Disc name={name} color={color} avatar={avatar} />
                   <div className="player-card__info">
-                    <span className="player-card__name">
-                      {player === playerId ? t('players.you', { name }) : name}
+                    <span className="player-card__name-row">
+                      <span className="player-card__name">
+                        {player === playerId ? t('players.you', { name }) : name}
+                      </span>
+                      {lastTx
+                        ? (
+                          <span className={`tx-delta ${lastTx.amount > 0 ? 'tx-delta--pos' : 'tx-delta--neg'}`}>
+                            {formatSignedDelta(lastTx.amount, formatMoney)}
+                          </span>
+                        )
+                        : null}
                     </span>
                     <span className="player-card__tags">
                       {isCurrent

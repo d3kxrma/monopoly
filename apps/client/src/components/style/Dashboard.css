@@ -134,6 +134,33 @@
   white-space: nowrap;
 }
 
+.player-card__name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tx-delta {
+  flex: none;
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.tx-delta--pos {
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+  color: var(--good);
+}
+
+.tx-delta--neg {
+  background: color-mix(in srgb, var(--bad) 18%, transparent);
+  color: var(--bad);
+}
+
 .player-card__tags {
   display: flex;
   flex-wrap: wrap;
