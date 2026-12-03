@@ -4,7 +4,12 @@ import {
 import './style/JoinForm.css';
 import Icon from './Icon';
 import LocaleSwitcher from './LocaleSwitcher';
-import { processAvatarFile } from '../avatar';
+import {
+  clearSavedAvatar,
+  loadSavedAvatar,
+  processAvatarFile,
+  saveAvatar,
+} from '../avatar';
 import { t } from '../i18n';
 
 const groups = ['brown', 'lightblue', 'pink', 'orange', 'red', 'yellow', 'green', 'blue'];
@@ -29,7 +34,7 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
   const [packs, setPacks] = useState<string[]>([]);
   const [packsLoaded, setPacksLoaded] = useState(false);
   const [packName, setPackName] = useState(localStorage.getItem('packName') ?? '');
-  const [avatar, setAvatar] = useState('');
+  const [avatar, setAvatar] = useState(() => loadSavedAvatar());
   const [avatarError, setAvatarError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -63,6 +68,7 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
     try {
       const dataUrl = await processAvatarFile(file);
       setAvatar(dataUrl);
+      saveAvatar(dataUrl);
     } catch (err) {
       setAvatar('');
       setAvatarError(t(err instanceof Error ? err.message : 'error.avatarInvalid'));
@@ -71,6 +77,7 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
 
   const handleAvatarRemove = () => {
     setAvatar('');
+    clearSavedAvatar();
     setAvatarError('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
