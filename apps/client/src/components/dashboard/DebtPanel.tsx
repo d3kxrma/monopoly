@@ -1,17 +1,25 @@
 import { useContext } from 'react';
+import type { GameState, PendingDebt } from '@monopoly/shared';
 import stateContext from '../../internal';
 import { t } from '../../i18n';
 import { formatMoney } from './format';
 
-// Inline sidebar panel shown when the player owes a debt they cannot currently
-// pay. Kept inline (not a blocking modal) so the debtor can click board tiles
-// to sell houses, mortgage properties, or propose trades to raise funds.
-export default function DebtPanel() {
-  const { state, socketFunctions, playerId } = useContext(stateContext);
-  if (!state.loaded || typeof playerId !== 'string') return null;
+export const getVisibleDebt = (
+  state: GameState,
+  playerId: string | false,
+  tokensSettled: boolean,
+): PendingDebt | null => {
+  if (!state.loaded || !tokensSettled || typeof playerId !== 'string') return null;
+  if (!state.players[playerId]) return null;
+  return state.boardState.pendingDebts?.find((d) => d.debtorId === playerId) ?? null;
+};
 
-  const myDebt = state.boardState.pendingDebts?.find((d) => d.debtorId === playerId);
-  const myPlayer = state.players[playerId];
+// Inline sidebar panel shown when the player owes a debt they cannot currently
+// pay. Waits until move animations settle so it never spoils the landing early.
+export default function DebtPanel({ tokensSettled = true }: { tokensSettled?: boolean }) {
+  const { state, socketFunctions, playerId } = useContext(stateContext);
+  const myDebt = getVisibleDebt(state, playerId, tokensSettled);
+  const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
   if (!myDebt || !myPlayer) return null;
 
   const creditorName = myDebt.creditorId === 'bank'

@@ -29,7 +29,7 @@ export default function Dashboard() {
   return (
     <>
       <PlayerList activePlayerId={activePlayerId} />
-      <DebtPanel />
+      <DebtPanel tokensSettled={tokensSettled} />
       <TradePanel />
       <BuyPrompt tokenArrived={tokensSettled} />
       <IncomeTaxModal tokenArrived={tokensSettled} />
