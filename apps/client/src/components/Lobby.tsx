@@ -15,6 +15,7 @@ export default function Lobby() {
   const toast = useToast();
   // Saved by App the moment this tab joined the room.
   const [roomId] = useState(localStorage.getItem('roomId') ?? '');
+  const [isStarting, setIsStarting] = useState(false);
 
   const copyRoomLink = () => {
     const url = buildRoomInviteUrl(window.location.origin, window.location.pathname, roomId);
@@ -80,9 +81,12 @@ export default function Lobby() {
             <button
               className="btn btn--primary btn--big"
               type="button"
-              disabled={playerIds.length < 2}
+              disabled={playerIds.length < 2 || isStarting}
               title={playerIds.length < 2 ? t('rejected.needMorePlayers') : undefined}
-              onClick={() => socketFunctions.startGame()}
+              onClick={() => {
+                setIsStarting(true);
+                socketFunctions.startGame();
+              }}
             >
               {t('startGame')}
             </button>

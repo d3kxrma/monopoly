@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import './style/Toast.css';
 
@@ -44,26 +45,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<ToastApi>(() => ({ show }), [show]);
 
+  const boardSlot = typeof document !== 'undefined'
+    ? document.getElementById('board-notifications-bottom')
+    : null;
+
+  const stack = (
+    <div className={boardSlot ? 'toast__container toast__container--board' : 'toast__container'}>
+      <AnimatePresence>
+        {toasts.map(toast => (
+          <motion.div
+            key={toast.id}
+            className="toast"
+            role="status"
+            initial={reduced ? false : { opacity: 0, scale: 0.8 }}
+            animate={reduced ? {} : { opacity: 1, scale: 1 }}
+            exit={reduced ? {} : { opacity: 0, scale: 0.8 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+          >
+            {toast.message}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="toast__container">
-        <AnimatePresence>
-          {toasts.map(toast => (
-            <motion.div
-              key={toast.id}
-              className="toast"
-              role="status"
-              initial={reduced ? false : { opacity: 0, scale: 0.8 }}
-              animate={reduced ? {} : { opacity: 1, scale: 1 }}
-              exit={reduced ? {} : { opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-            >
-              {toast.message}
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
+      {boardSlot ? createPortal(stack, boardSlot) : stack}
     </ToastContext.Provider>
   );
 }

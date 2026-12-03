@@ -192,12 +192,7 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
     return () => listeners.delete(listener);
   };
 
-  const play = (name: SoundName) => {
-    if (snapshot.muted || snapshot.volume <= 0) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
-    const audioCtx = ensureContext();
-    if (!audioCtx || audioCtx.state === 'suspended') return;
-
+  const playTones = (audioCtx: AudioContext, name: SoundName) => {
     const pattern = SOUND_PATTERNS[name];
     const now = audioCtx.currentTime;
     pattern.forEach((tone) => {
@@ -215,6 +210,22 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
       osc.start(start);
       osc.stop(start + tone.duration + 0.02);
     });
+  };
+
+  const play = (name: SoundName) => {
+    if (snapshot.muted || snapshot.volume <= 0) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const audioCtx = ensureContext();
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') {
+      void audioCtx.resume().then(() => {
+        if (!snapshot.muted && snapshot.volume > 0 && audioCtx.state === 'running') {
+          playTones(audioCtx, name);
+        }
+      }).catch(() => {});
+      return;
+    }
+    playTones(audioCtx, name);
   };
 
   return {

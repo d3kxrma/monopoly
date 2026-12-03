@@ -64,11 +64,17 @@ export default function Log() {
   const [shownLogs, setShownLogs] = useState<LogEntry[]>(state.boardState.logs);
   const scrollRef = useRef<HTMLElement>(null);
 
-  // Buffer newly arrived log entries until tokens finish walking so the log
-  // does not spoil the landing outcome before the movement animation completes.
+  // Buffer newly arrived game log entries until tokens finish walking so the log
+  // does not spoil the landing outcome, while showing live chat immediately.
   useEffect(() => {
-    if (moving.length === 0 || shownLogs.length === 0) {
-      setShownLogs(state.boardState.logs);
+    const allLogs = state.boardState.logs;
+    if (moving.length === 0 || shownLogs.length === 0 || allLogs.length < shownLogs.length) {
+      setShownLogs(allLogs);
+      return;
+    }
+    const newChats = allLogs.slice(shownLogs.length).filter((entry) => entry.key === 'log.chat');
+    if (newChats.length > 0) {
+      setShownLogs((prev) => [...prev, ...newChats]);
     }
   }, [moving.length, state.boardState.logs, shownLogs.length]);
 

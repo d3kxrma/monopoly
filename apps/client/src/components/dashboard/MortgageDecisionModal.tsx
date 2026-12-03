@@ -13,9 +13,10 @@ export default function MortgageDecisionModal() {
   const { state, socketFunctions, playerId } = useContext(stateContext);
   const { backdropMotion, modalMotion } = useModalMotion();
 
-  const decision = typeof playerId === 'string'
-    ? state.boardState.pendingMortgageDecisions?.find((d) => d.playerId === playerId)
-    : undefined;
+  const myDecisions = typeof playerId === 'string'
+    ? (state.boardState.pendingMortgageDecisions ?? []).filter((d) => d.playerId === playerId)
+    : [];
+  const decision = myDecisions[0];
   const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
   const canLift = Boolean(decision && myPlayer && myPlayer.accountBalance >= decision.unmortgageTotal);
 
@@ -25,7 +26,10 @@ export default function MortgageDecisionModal() {
         ? (
           <motion.div key={`mortgage-decision-${decision.tileID}`} className="modal__overlay" {...backdropMotion}>
             <motion.div className="modal__card" role="dialog" aria-label={t('mortgageTransfer.title')} {...modalMotion}>
-              <h2 className="modal__title">{t('mortgageTransfer.title')}</h2>
+              <h2 className="modal__title">
+                {t('mortgageTransfer.title')}
+                {myDecisions.length > 1 ? ` (1 / ${myDecisions.length})` : ''}
+              </h2>
               <dl className="modal__facts">
                 <dt>{t('offer.tile')}</dt>
                 <dd className="modal__tile">

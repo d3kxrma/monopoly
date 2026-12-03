@@ -1,4 +1,5 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import stateContext from '../../internal';
 import Icon from '../Icon';
@@ -27,10 +28,16 @@ export default function AuctionPanel() {
   const { state, socketFunctions, playerId } = useContext(stateContext);
   const { backdropMotion, modalMotion } = useModalMotion();
   const [bidInput, setBidInput] = useState(0);
+  const [pendingBid, setPendingBid] = useState<number | null>(null);
 
   const { auction } = state.boardState;
   const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
   const pulse = useEffectsOn();
+
+  // Clear pending quick-bid lock once the server advances highestBid or ends the auction.
+  useEffect(() => {
+    setPendingBid(null);
+  }, [auction?.tileID, auction?.highestBid, auction?.phase]);
 
   const isPreparing = auction?.phase === 'preparing';
   const hasJoined = Boolean(auction && typeof playerId === 'string' && auction.joined.includes(playerId));
@@ -39,8 +46,11 @@ export default function AuctionPanel() {
   const joinedNames = auction
     ? auction.joined.map((id) => state.players[id]?.name).filter((n): n is string => Boolean(n))
     : [];
+  const prepSlot = typeof document !== 'undefined'
+    ? document.getElementById('board-notifications-top')
+    : null;
 
-  return (
+  const prepBanner = (
     <AnimatePresence>
       {state.loaded && auction && isPreparing
         ? (
@@ -58,6 +68,12 @@ export default function AuctionPanel() {
                 {t('auction.prepTitle', { tile: tileName(auction.tileID) })}
               </h2>
               <span className="tag tag--turn">{plural(auction.timer, 'plural.second')}</span>
+            </div>
+            <div className="auction-prep__bar" aria-hidden="true">
+              <div
+                className="auction-prep__bar-fill"
+                style={{ width: `${Math.min(100, Math.max(0, (auction.timer / 120) * 100))}%` }}
+              />
             </div>
             <p className="modal__hint">{t('auction.prepHint', { price: formatMoney(auction.price) })}</p>
             <p className="auction-prep__joined">
@@ -97,7 +113,15 @@ export default function AuctionPanel() {
               : <p className="modal__hint">{t('auction.watching')}</p>}
           </motion.aside>
         )
-        : state.loaded && auction
+        : null}
+    </AnimatePresence>
+  );
+
+  return (
+    <>
+      {prepSlot ? createPortal(prepBanner, prepSlot) : prepBanner}
+      <AnimatePresence>
+        {state.loaded && auction && !isPreparing
           ? (
             <motion.div key="auction-modal" className="modal__overlay" {...backdropMotion}>
             <motion.div className="modal__card" role="dialog" aria-label={t('auction.title', { tile: tileName(auction.tileID) })} {...modalMotion}>
@@ -135,9 +159,12 @@ export default function AuctionPanel() {
                             key={delta}
                             className="btn btn--small"
                             type="button"
-                            disabled={!canQuickBid}
+                            disabled={!canQuickBid || pendingBid !== null}
                             title={title}
-                            onClick={() => socketFunctions.placeBid(targetBid)}
+                            onClick={() => {
+                              setPendingBid(targetBid);
+                              socketFunctions.placeBid(targetBid);
+                            }}
                           >
                             +{delta}
                           </button>
@@ -182,8 +209,9 @@ export default function AuctionPanel() {
                 : <p className="modal__hint">{t('auction.watching')}</p>}
             </motion.div>
           </motion.div>
-        )
-        : null}
-    </AnimatePresence>
+          )
+          : null}
+      </AnimatePresence>
+    </>
   );
 }

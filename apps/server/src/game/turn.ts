@@ -185,6 +185,13 @@ const removePlayerSeat = (state: GameState, id: string): boolean => {
       (d) => d.playerId !== id,
     );
   }
+  // Reassign any debts owed TO this eliminated player to the Bank so debtors
+  // never pay a removed seat.
+  if (state.boardState.pendingDebts) {
+    state.boardState.pendingDebts.forEach((d) => {
+      if (d.creditorId === id) d.creditorId = 'bank';
+    });
+  }
 
   const wasCurrent = id === state.boardState.currentPlayer.id;
   if (wasCurrent) {

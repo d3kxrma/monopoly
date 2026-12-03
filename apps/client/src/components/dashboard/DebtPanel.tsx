@@ -18,6 +18,7 @@ export default function DebtPanel() {
     ? t('debt.bank')
     : (state.players[myDebt.creditorId]?.name ?? t('debt.bank'));
   const canPay = myPlayer.accountBalance >= myDebt.amount;
+  const shortfall = Math.max(0, myDebt.amount - myPlayer.accountBalance);
 
   return (
     <section className="panel panel--debt" role="alert">
@@ -25,6 +26,9 @@ export default function DebtPanel() {
       <p className="panel__text">
         {t('debt.owed', { price: formatMoney(myDebt.amount), creditor: creditorName })}
       </p>
+      {shortfall > 0
+        ? <p className="panel__text">{t('debt.shortfall', { price: formatMoney(shortfall) })}</p>
+        : null}
       <p className="panel__hint">{t('debt.hint')}</p>
       <div className="panel__actions">
         <button

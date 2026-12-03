@@ -84,6 +84,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
   }, [state.boardState.ownedProps, id]);
 
   const owner = owned ? state.players[owned.id] : undefined;
+  const isSeatedPlayer = typeof playerId === 'string' && Boolean(state.players[playerId]);
   const isGroup = backOfCard.color && colorGroups[backOfCard.color];
 
   // "label|price" lines; lines without a price are plain text.
@@ -148,7 +149,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
             </p>
           )
           : null}
-        {ownership
+        {ownership && isSeatedPlayer
           ? ownership !== playerId
             ? (
               <section className="property-card__buttons">

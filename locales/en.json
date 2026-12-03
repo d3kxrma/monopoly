@@ -332,6 +332,7 @@
     "debt.title": "Debt Resolution",
     "debt.bank": "the Bank",
     "debt.owed": "You owe {price} to {creditor}.",
+    "debt.shortfall": "Need {price} more to pay.",
     "debt.hint": "Sell houses, mortgage properties, or trade to raise funds — or declare bankruptcy.",
     "debt.pay": "Pay {price}",
     "debt.bankrupt": "Declare Bankruptcy",

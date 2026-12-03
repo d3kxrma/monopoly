@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { LogEntry } from '@monopoly/shared';
 import stateContext from '../../internal';
@@ -42,7 +43,12 @@ export default function CardReveal({
   const [shown, setShown] = useState<LogEntry | null>(null);
 
   useEffect(() => {
-    if (!tokensSettled || logs.length === seen) return;
+    if (!tokensSettled) return;
+    if (logs.length < seen) {
+      setSeen(logs.length);
+      return;
+    }
+    if (logs.length === seen) return;
     // The first batch is the history we get on joining, not a fresh draw.
     const card = seen > 0 ? logs.slice(seen).filter(entry => entry.key === 'log.card').pop() : undefined;
     if (card) setShown(card);
@@ -52,60 +58,88 @@ export default function CardReveal({
   useEffect(() => {
     if (!shown) return undefined;
     const timer = setTimeout(() => setShown(null), SHOW_MS);
-    return () => clearTimeout(timer);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShown(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [shown]);
 
   const pendingDraw = state.loaded && tokenArrived && state.turnInfo.pendingCardDraw?.playerId === playerId
     ? state.turnInfo.pendingCardDraw
     : null;
+  const boardCenterSlot = typeof document !== 'undefined'
+    ? document.getElementById('board-notifications-center')
+    : null;
 
-  return (
+  const revealCard = (
     <AnimatePresence>
-      {pendingDraw
+      {!pendingDraw && shown
         ? (
-          <motion.div key="card-draw-prompt" className="modal__overlay" {...backdropMotion}>
-            <motion.div
-              className="modal__card"
-              role="dialog"
-              aria-label={t(pendingDraw.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
-              {...modalMotion}
-            >
-              <h2 className="modal__title">
-                <Icon name={pendingDraw.deckType === 'chance' ? 'chance' : 'chest'} />
-                {t(pendingDraw.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
-              </h2>
-              <p className="modal__hint">{t('cardDraw.hint')}</p>
-              <div className="modal__actions">
-                <button
-                  type="button"
-                  className="btn btn--primary btn--big"
-                  onClick={() => socketFunctions.drawCard()}
-                >
-                  {t('cardDraw.btn')}
-                </button>
-              </div>
-            </motion.div>
+          <motion.div
+            key="card-reveal"
+            className={`modal__card board-card-reveal${flip ? ' card--glow' : ''}`}
+            role="status"
+            {...cardMotion}
+          >
+            <h2 className="modal__title">
+              <Icon name="chance" />
+              {t('cardReveal.title', { name: shown.params.name })}
+            </h2>
+            <p className="modal__text">{cardText(String(shown.params.card))}</p>
+            {cardTask(String(shown.params.card))
+              ? <p className="card__task" title={t('cardReveal.task')}>{cardTask(String(shown.params.card))}</p>
+              : null}
+            <div className="modal__actions">
+              <button type="button" className="btn" onClick={() => setShown(null)}>{t('cardReveal.ok')}</button>
+            </div>
           </motion.div>
         )
-        : shown
+        : null}
+    </AnimatePresence>
+  );
+
+  return (
+    <>
+      <AnimatePresence>
+        {pendingDraw
           ? (
-            <div key="card-modal" className="modal__overlay modal__overlay--passive">
-              <motion.div className={`modal__card${flip ? ' card--glow' : ''}`} role="status" {...cardMotion}>
+            <motion.div key="card-draw-prompt" className="modal__overlay" {...backdropMotion}>
+              <motion.div
+                className="modal__card"
+                role="dialog"
+                aria-label={t(pendingDraw.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
+                {...modalMotion}
+              >
                 <h2 className="modal__title">
-                  <Icon name="chance" />
-                  {t('cardReveal.title', { name: shown.params.name })}
+                  <Icon name={pendingDraw.deckType === 'chance' ? 'chance' : 'chest'} />
+                  {t(pendingDraw.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
                 </h2>
-                <p className="modal__text">{cardText(String(shown.params.card))}</p>
-                {cardTask(String(shown.params.card))
-                  ? <p className="card__task" title={t('cardReveal.task')}>{cardTask(String(shown.params.card))}</p>
-                  : null}
+                <p className="modal__hint">{t('cardDraw.hint')}</p>
                 <div className="modal__actions">
-                  <button type="button" className="btn" onClick={() => setShown(null)}>{t('cardReveal.ok')}</button>
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--big"
+                    onClick={() => socketFunctions.drawCard()}
+                  >
+                    {t('cardDraw.btn')}
+                  </button>
                 </div>
               </motion.div>
-            </div>
+            </motion.div>
           )
           : null}
-    </AnimatePresence>
+      </AnimatePresence>
+      {boardCenterSlot
+        ? createPortal(revealCard, boardCenterSlot)
+        : (
+          <div className="modal__overlay modal__overlay--passive">
+            {revealCard}
+          </div>
+        )}
+    </>
   );
 }

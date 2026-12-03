@@ -161,6 +161,11 @@ function Board() {
                   )
                   : <Lobby />}
               </section>
+              <div className="board-notifications" aria-live="polite">
+                <div id="board-notifications-top" className="board-notifications__slot" />
+                <div id="board-notifications-center" className="board-notifications__slot" />
+                <div id="board-notifications-bottom" className="board-notifications__slot" />
+              </div>
               {boardSize.width > 0
                 ? (
                   <>

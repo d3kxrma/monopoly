@@ -15,6 +15,14 @@
   pointer-events: none;
 }
 
+/* When mounted inside the board's inner notification slot, stay centred over the board. */
+.toast__container--board {
+  position: static;
+  width: 100%;
+  max-width: 100%;
+  transform: none;
+}
+
 .toast {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--info);

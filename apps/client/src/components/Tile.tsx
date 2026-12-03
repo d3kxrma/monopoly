@@ -74,7 +74,6 @@ function Tile({
         {isStreet
           ? (
             <span className="tile__strip" style={{ backgroundColor: `var(--group-${initState.color})` }}>
-              <Icon name={initState.color ?? ''} />
               {owned && owned.houses > 0
                 ? (
                   <span
@@ -82,13 +81,19 @@ function Tile({
                     title={owned.houses === 5 ? t('hotel') : plural(owned.houses, 'plural.house')}
                   >
                     {owned.houses === 5
-                      ? <span className="tile__building tile__building--hotel" />
+                      ? (
+                        <span className="tile__building tile__building--hotel" aria-label={t('hotel')}>
+                          <Icon name="hotel" />
+                        </span>
+                      )
                       : Array.from({ length: owned.houses }).map((_unused, index) => (
-                        <span key={`house-${index}`} className="tile__building" />
+                        <span key={`house-${index}`} className="tile__building tile__building--house">
+                          <Icon name="house" />
+                        </span>
                       ))}
                   </span>
                 )
-                : null}
+                : <Icon name={initState.color ?? ''} />}
             </span>
           )
           : null}
