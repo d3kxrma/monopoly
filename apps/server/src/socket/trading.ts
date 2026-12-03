@@ -3,6 +3,7 @@ import type { GameState, LoadedPack, TradeSide } from '@monopoly/shared';
 import {
   enqueueMortgageDecision,
   groupHasBuildings,
+  logNewMonopolies,
   sendToLog,
 } from '../game';
 import { getRoom } from '../rooms';
@@ -224,6 +225,8 @@ export function registerTradingHandlers(io: AppServer, socket: AppSocket): void 
       name: fromPlayer.name,
       target: toPlayer.name,
     });
+    logNewMonopolies(state, trade.toPlayerId, trade.offer.properties, room.pack);
+    logNewMonopolies(state, trade.fromPlayerId, trade.request.properties, room.pack);
     io.to(trade.fromPlayerId).emit('trade accepted', {
       tradeId,
       otherPlayerName: toPlayer.name,

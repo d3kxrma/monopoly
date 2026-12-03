@@ -120,4 +120,36 @@ describe('registerTradingHandlers (multi-asset classic trading)', () => {
     expect(s1.emit).toHaveBeenCalledWith('rejected', 'rejected.tradeNeedsAsset');
     expect(room.state.boardState.pendingTrades).toHaveLength(0);
   });
+
+  it('logs log.monopolyCompleted for both players when a trade completes monopolies on both sides', () => {
+    const { io } = makeIo();
+    const roomId = 'TRADE-MONOPOLY';
+    const room = setupRoom(roomId);
+    // Brown group: 1, 3; Dark blue group: 37, 39
+    room.state.boardState.ownedProps[1] = { id: 'p1', color: 'red', houses: 0, mortgaged: false };
+    room.state.boardState.ownedProps[37] = { id: 'p1', color: 'red', houses: 0, mortgaged: false };
+    room.state.boardState.ownedProps[3] = { id: 'p2', color: 'blue', houses: 0, mortgaged: false };
+    room.state.boardState.ownedProps[39] = { id: 'p2', color: 'blue', houses: 0, mortgaged: false };
+
+    const s1 = makeSocket('p1', roomId);
+    const s2 = makeSocket('p2', roomId);
+    registerTradingHandlers(io, s1.socket);
+    registerTradingHandlers(io, s2.socket);
+
+    // p1 gives 37 (blue), receives 3 (brown) -> p2 completes blue, p1 completes brown
+    s1.handlers['propose trade']({
+      toPlayerId: 'p2',
+      offer: { properties: [37], cash: 0, jailCards: 0 },
+      request: { properties: [3], cash: 0, jailCards: 0 },
+    });
+    const tradeId = room.state.boardState.pendingTrades![0].id;
+    s2.handlers['accept trade'](tradeId);
+
+    const monopolyLogs = room.state.boardState.logs.filter((l) => l.key === 'log.monopolyCompleted');
+    expect(monopolyLogs).toHaveLength(2);
+    expect(monopolyLogs.map((l) => l.params)).toEqual([
+      { name: 'Bob', color: 'blue' },
+      { name: 'Alice', color: 'brown' },
+    ]);
+  });
 });

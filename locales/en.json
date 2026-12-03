@@ -176,6 +176,9 @@
 
     "color.black": "black",
     "color.white": "white",
+    "color.brown": "brown",
+    "color.lightblue": "light blue",
+    "color.pink": "pink",
     "color.orange": "orange",
     "color.red": "red",
     "color.blue": "blue",
@@ -214,6 +217,7 @@
     "log.disqualified": "{name} was disqualified for prolonged absence, all properties return to the bank!",
     "log.wins": "{name} wins the game!",
     "log.bought": "{name} buys \"{tile}\"!",
+    "log.monopolyCompleted": "{name} completed the {color} monopoly!",
     "log.cantAfford": "{name} cannot afford \"{tile}\".",
     "log.boughtFrom": "{name} buys \"{tile}\". Seller: {seller}",
     "log.privateSale": "{name} privately buys \"{tile}\" for {price}. Seller: {seller}",
@@ -286,6 +290,7 @@
 
     "toast.tradeAccepted": "{name} accepted your trade!",
     "toast.tradeDeclined": "{name} declined your trade.",
+    "toast.monopolyCompleted": "{name} completed the {color} monopoly!",
 
     "tax.title": "Income Tax",
     "tax.hint": "Choose before calculating your net worth: pay {flat} or {percent}% of your total assets.",

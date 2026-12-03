@@ -176,6 +176,9 @@
 
     "color.black": "чорний",
     "color.white": "білий",
+    "color.brown": "коричневий",
+    "color.lightblue": "блакитний",
+    "color.pink": "рожевий",
     "color.orange": "помаранчевий",
     "color.red": "червоний",
     "color.blue": "синій",
@@ -214,6 +217,7 @@
     "log.disqualified": "{name} дискваліфіковано за тривалу відсутність, уся власність знову у продажу!",
     "log.wins": "{name} перемагає у грі!",
     "log.bought": "{name} купує «{tile}»!",
+    "log.monopolyCompleted": "{name} збирає монополію ({color})!",
     "log.cantAfford": "{name} не має грошей на «{tile}».",
     "log.boughtFrom": "{name} купує «{tile}». Продавець: {seller}",
     "log.privateSale": "{name} приватно купує «{tile}» за {price}. Продавець: {seller}",
@@ -286,6 +290,7 @@
 
     "toast.tradeAccepted": "{name} прийняв ваш обмін!",
     "toast.tradeDeclined": "{name} відхилив ваш обмін.",
+    "toast.monopolyCompleted": "{name} збирає монополію ({color})!",
 
     "tax.title": "Податок на дохід",
     "tax.hint": "Оберіть до підрахунку активів: заплатити {flat} або {percent}% від загальної вартості майна.",

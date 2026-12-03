@@ -18,6 +18,8 @@ export {
 export { rollDice, movePlayer, START_BONUS } from './dice';
 export {
   ownsFullGroup,
+  detectNewMonopolies,
+  logNewMonopolies,
   groupHasBuildings,
   calculateNetWorth,
   streetRent,

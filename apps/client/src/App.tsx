@@ -87,6 +87,7 @@ export default function App() {
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState('');
   const toast = useToast();
+  const seenLogCountRef = useRef<number | null>(null);
   // What this tab joined with, so it can rejoin by itself after a dropped
   // connection. Kept apart from localStorage, which other tabs may overwrite.
   const session = useRef<{
@@ -207,6 +208,30 @@ export default function App() {
       if (window.onbeforeunload === preventUnload) window.onbeforeunload = null;
     };
   }, [toast]);
+
+  // Show a toast to every connected player/spectator whenever a new monopoly
+  // completion entry arrives in the log.
+  useEffect(() => {
+    if (!state.loaded) {
+      seenLogCountRef.current = null;
+      return;
+    }
+    const { logs } = state.boardState;
+    if (seenLogCountRef.current === null || logs.length < seenLogCountRef.current) {
+      seenLogCountRef.current = logs.length;
+      return;
+    }
+    if (logs.length === seenLogCountRef.current) return;
+    const added = logs.slice(seenLogCountRef.current);
+    seenLogCountRef.current = logs.length;
+    added.forEach((entry) => {
+      if (entry.key !== 'log.monopolyCompleted') return;
+      toast.show(t('toast.monopolyCompleted', {
+        name: String(entry.params.name ?? ''),
+        color: t(`color.${entry.params.color}`),
+      }));
+    });
+  }, [state.loaded, state.boardState, toast]);
 
   return (
     <stateContext.Provider value={{

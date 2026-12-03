@@ -46,7 +46,12 @@ function LogLine({ entry }: { entry: LogEntry }) {
 // Chat messages and big moments stand out from the routine events.
 const lineClass = (key: string): string => {
   if (key === 'log.chat') return 'log__line log__line--chat';
-  if (key === 'log.bankrupt' || key === 'log.disqualified' || key === 'log.wins') return 'log__line log__line--major';
+  if (
+    key === 'log.bankrupt'
+    || key === 'log.disqualified'
+    || key === 'log.wins'
+    || key === 'log.monopolyCompleted'
+  ) return 'log__line log__line--major';
   return 'log__line';
 };
 

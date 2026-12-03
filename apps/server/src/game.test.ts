@@ -13,6 +13,7 @@ import {
   sanitizeName,
   movePlayer,
   ownsFullGroup,
+  detectNewMonopolies,
   groupHasBuildings,
   calculateNetWorth,
   streetRent,
@@ -33,11 +34,15 @@ import {
   resolveMortgageDecision,
   resolveBankruptcy,
   determineStartingOrder,
+  startAuction,
   finalizeAuction,
   createDecks,
   drawCard,
   returnJailCardToDeck,
 } from './game';
+import { deleteRoom, getOrCreateRoom } from './rooms';
+import { registerTurnHandlers } from './socket/turn';
+import type { AppServer, AppSocket } from './socket/types';
 
 // ---- Test fixtures ----
 //
@@ -930,5 +935,104 @@ describe('classic Monopoly rules', () => {
     expect(winner).toBe('p2');
     expect(state.boardState.currentPlayer.id).toBe('p2');
     expect(state.boardState.players).toEqual(['p2', 'p3', 'p1']);
+  });
+});
+
+describe('monopoly completion notifications', () => {
+  it('detectNewMonopolies returns completed color groups without duplicates and ignores partial groups', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { name: 'Alice' });
+    own(state, 1, 'p1'); // 1 of 2 brown tiles
+    expect(detectNewMonopolies(state, 'p1', [1], defaultPack)).toEqual([]);
+
+    own(state, 3, 'p1'); // 2 of 2 brown tiles
+    expect(detectNewMonopolies(state, 'p1', [3], defaultPack)).toEqual(['brown']);
+    expect(detectNewMonopolies(state, 'p1', [1, 3], defaultPack)).toEqual(['brown']);
+
+    own(state, 5, 'p1'); // railroad (not a color group)
+    expect(detectNewMonopolies(state, 'p1', [5], defaultPack)).toEqual([]);
+  });
+
+  it('logs log.monopolyCompleted on direct purchase only when the group is completed', () => {
+    const roomId = 'MONOPOLY-BUY';
+    const room = getOrCreateRoom(roomId);
+    try {
+      room.state.boardState.gameStarted = true;
+      room.state.players = {
+        p1: { name: 'Alice', currentTile: 1, color: 'red', accountBalance: 1500, isJail: false, jailRounds: 0, getOutOfJailCards: 0 },
+        p2: { name: 'Bob', currentTile: 0, color: 'blue', accountBalance: 1500, isJail: false, jailRounds: 0, getOutOfJailCards: 0 },
+      };
+      room.state.boardState.players = ['p1', 'p2'];
+      room.state.boardState.currentPlayer = { id: 'p1', hasMoved: true };
+      room.state.turnInfo.canBuyProp = true;
+
+      const handlers: Record<string, (...args: unknown[]) => void> = {};
+      const io = { to: vi.fn(() => ({ emit: vi.fn() })) } as unknown as AppServer;
+      const socket = {
+        id: 'p1',
+        data: { roomId, playerId: 'p1' },
+        emit: vi.fn(),
+        on: (event: string, fn: (...args: unknown[]) => void) => { handlers[event] = fn; },
+      } as unknown as AppSocket;
+      registerTurnHandlers(io, socket);
+
+      // Buy first brown tile (partial group) -> no monopoly log
+      handlers['buy property']();
+      expect(room.state.boardState.logs.some((l) => l.key === 'log.monopolyCompleted')).toBe(false);
+
+      // Buy second brown tile -> completes brown monopoly
+      room.state.boardState.currentPlayer = { id: 'p1', hasMoved: true };
+      room.state.players.p1.currentTile = 3;
+      room.state.turnInfo.canBuyProp = true;
+      handlers['buy property']();
+
+      const monopolyLogs = room.state.boardState.logs.filter((l) => l.key === 'log.monopolyCompleted');
+      expect(monopolyLogs).toHaveLength(1);
+      expect(monopolyLogs[0].params).toEqual({ name: 'Alice', color: 'brown' });
+    } finally {
+      deleteRoom(roomId);
+    }
+  });
+
+  it('logs log.monopolyCompleted on auction win when completing a color group', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { name: 'Alice', accountBalance: 500 });
+    addPlayer(state, 'p2', { name: 'Bob', accountBalance: 500 });
+    own(state, 1, 'p1');
+
+    // Partial lightblue tile 6 -> no monopoly
+    startAuction(state, 6, defaultPack);
+    state.boardState.auction!.highestBid = 50;
+    state.boardState.auction!.highestBidder = 'p1';
+    state.boardState.auction!.highestBidderName = 'Alice';
+    finalizeAuction(state, defaultPack);
+    expect(state.boardState.logs.some((l) => l.key === 'log.monopolyCompleted')).toBe(false);
+
+    // Completing brown tile 3 -> logs brown monopoly
+    startAuction(state, 3, defaultPack);
+    state.boardState.auction!.highestBid = 60;
+    state.boardState.auction!.highestBidder = 'p1';
+    state.boardState.auction!.highestBidderName = 'Alice';
+    finalizeAuction(state, defaultPack);
+
+    const monopolyLogs = state.boardState.logs.filter((l) => l.key === 'log.monopolyCompleted');
+    expect(monopolyLogs).toHaveLength(1);
+    expect(monopolyLogs[0].params).toEqual({ name: 'Alice', color: 'brown' });
+  });
+
+  it('logs log.monopolyCompleted when a creditor inherits the last tile of a group on bankruptcy', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { name: 'Alice', accountBalance: 10 });
+    addPlayer(state, 'p2', { name: 'Bob', accountBalance: 500 });
+    addPlayer(state, 'p3', { name: 'Carol', accountBalance: 500 });
+    own(state, 1, 'p2');
+    own(state, 3, 'p1');
+
+    chargePlayer(state, 'p1', 'p2', 200, 'rent');
+    resolveBankruptcy(state, 'p1', defaultPack);
+
+    const monopolyLogs = state.boardState.logs.filter((l) => l.key === 'log.monopolyCompleted');
+    expect(monopolyLogs).toHaveLength(1);
+    expect(monopolyLogs[0].params).toEqual({ name: 'Bob', color: 'brown' });
   });
 });

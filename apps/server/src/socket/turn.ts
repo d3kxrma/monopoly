@@ -10,6 +10,7 @@ import {
   resolveBankruptcy,
   resolveMortgageDecision,
   determineStartingOrder,
+  logNewMonopolies,
 } from '../game';
 import { getRoom, MIN_PLAYERS_TO_START } from '../rooms';
 import { drainAuctionQueue } from './auction';
@@ -81,6 +82,7 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
     };
     state.turnInfo.canBuyProp = false;
     sendToLog(state, 'log.bought', { name, tile: currentTile });
+    logNewMonopolies(state, socket.data.playerId, [currentTile], room.pack);
     nextTurn(state);
     io.to(room.id).emit('update', state);
   });

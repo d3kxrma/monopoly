@@ -19,6 +19,44 @@ export const ownsFullGroup = (
   return group.every((tileIndex) => state.boardState.ownedProps[tileIndex]?.id === ownerId);
 };
 
+// Return the distinct colour group keys completed by `playerId` among the
+// newly acquired `acquiredTileIDs`.
+export const detectNewMonopolies = (
+  state: GameState,
+  playerId: string,
+  acquiredTileIDs: number[],
+  pack: LoadedPack = defaultPack,
+): string[] => {
+  const checked = new Set<string>();
+  const completed: string[] = [];
+  acquiredTileIDs.forEach((tileID) => {
+    const color = pack.tiles[tileID]?.color;
+    if (!color || checked.has(color) || !pack.colorGroups[color]) return;
+    checked.add(color);
+    if (ownsFullGroup(state, playerId, color, pack)) {
+      completed.push(color);
+    }
+  });
+  return completed;
+};
+
+// Log a `log.monopolyCompleted` entry for each colour group completed by
+// `playerId` via `acquiredTileIDs`.
+export const logNewMonopolies = (
+  state: GameState,
+  playerId: string,
+  acquiredTileIDs: number[],
+  pack: LoadedPack = defaultPack,
+): string[] => {
+  const player = state.players[playerId];
+  if (!player || acquiredTileIDs.length === 0) return [];
+  const completed = detectNewMonopolies(state, playerId, acquiredTileIDs, pack);
+  completed.forEach((color) => {
+    sendToLog(state, 'log.monopolyCompleted', { name: player.name, color });
+  });
+  return completed;
+};
+
 // True when any tile in `tileID`'s colour group currently has houses or a hotel.
 // Classic rules forbid mortgaging or selling any property in a group until all
 // buildings on that entire colour group have been sold back to the Bank.

@@ -6,7 +6,7 @@ import {
 } from '@monopoly/shared';
 import { sendToLog } from './text';
 import { rollDice } from './dice';
-import { enqueueMortgageDecision } from './property';
+import { enqueueMortgageDecision, logNewMonopolies } from './property';
 import { returnJailCardToDeck, type GameDecks } from './decks';
 
 // True when something requires resolution before the turn can advance or a
@@ -213,6 +213,7 @@ export const resolveBankruptcy = (
   if (creditor && creditorId !== 'bank') {
     // 1. Sell all buildings back to the Bank at half price.
     let buildingCash = 0;
+    const inheritedTiles: number[] = [];
     const mortgagedTiles: number[] = [];
     for (let i = 0; i < 40; i += 1) {
       const owned = state.boardState.ownedProps[i];
@@ -224,6 +225,7 @@ export const resolveBankruptcy = (
       }
       owned.id = creditorId;
       owned.color = creditor.color;
+      inheritedTiles.push(i);
       if (owned.mortgaged) mortgagedTiles.push(i);
     }
 
@@ -244,6 +246,7 @@ export const resolveBankruptcy = (
       name: debtor.name,
       creditor: creditor.name,
     });
+    logNewMonopolies(state, creditorId, inheritedTiles, pack);
 
     const wasCurrent = removePlayerSeat(state, debtorId);
     checkWinner(state);

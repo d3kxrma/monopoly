@@ -1,4 +1,5 @@
 import { defaultPack, type GameState, type LoadedPack } from '@monopoly/shared';
+import { logNewMonopolies } from './property';
 import { sendToLog } from './text';
 import { nextTurn } from './turn';
 
@@ -25,7 +26,10 @@ export const startAuction = (
 };
 
 // Award the auctioned tile to the highest bidder (if any) and pass the turn on.
-export const finalizeAuction = (state: GameState): void => {
+export const finalizeAuction = (
+  state: GameState,
+  pack: LoadedPack = defaultPack,
+): void => {
   const auction = state.boardState.auction;
   if (!auction) return;
   if (auction.highestBidder && auction.highestBid > 0 && state.players[auction.highestBidder]) {
@@ -38,6 +42,7 @@ export const finalizeAuction = (state: GameState): void => {
       mortgaged: false,
     };
     sendToLog(state, 'log.wonAuction', { name: winner.name, tile: auction.tileID, price: auction.highestBid });
+    logNewMonopolies(state, auction.highestBidder, [auction.tileID], pack);
   } else {
     sendToLog(state, 'log.noBids', { tile: auction.tileID });
   }

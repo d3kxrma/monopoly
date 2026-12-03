@@ -26,7 +26,7 @@ export const endAuction = (io: AppServer, room: Room): void => {
     clearInterval(room.auctionTimer);
     room.auctionTimer = undefined;
   }
-  finalizeAuction(room.state);
+  finalizeAuction(room.state, room.pack);
   checkBalance(room.state, false, room.pack, room.decks);
   if (drainAuctionQueue(io, room)) return;
   io.to(room.id).emit('update', room.state);
