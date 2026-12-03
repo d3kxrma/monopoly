@@ -1,6 +1,6 @@
 import { useState, useContext, useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { unmortgageCost as costToUnmortgage } from '@monopoly/shared';
+import { houseSellRefund, unmortgageCost as costToUnmortgage } from '@monopoly/shared';
 import cardFlipContext from '../cardFlipContext';
 import stateContext from '../internal';
 import { useActivePack } from '../packStore';
@@ -41,6 +41,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
   const groupHasMortgage = !!group && group.some(t => state.boardState.ownedProps[t]?.mortgaged);
   const myBalance = typeof playerId === 'string' ? state.players[playerId]?.accountBalance ?? 0 : 0;
   const houseCost = tile?.houseCost ?? 0;
+  const houseSellValue = houseSellRefund(houseCost);
   const houses = owned?.houses ?? 0;
   const isMortgaged = !!owned?.mortgaged;
   const mortgageValue = Math.floor((tile?.price ?? 0) / 2);
@@ -62,7 +63,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
     return t('back.cantAffordHouse', { price: formatMoney(houseCost) });
   })();
   const sellHouseTitle = (() => {
-    if (canSellHouse) return t('back.canSellHouse');
+    if (canSellHouse) return t('back.canSellHouse', { price: formatMoney(houseSellValue) });
     if (houses === 0) return t('back.noHouses');
     return t('back.sellEvenly');
   })();
@@ -168,7 +169,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
                   ? (
                     <>
                       <button type="button" disabled={!canBuild} title={buildTitle} onClick={() => socketFunctions.buildHouse(id)} className="btn btn--primary">{t('back.build')}</button>
-                      <button type="button" disabled={!canSellHouse} title={sellHouseTitle} onClick={() => socketFunctions.sellHouse(id)} className="btn">{t('back.sellHouse')}</button>
+                      <button type="button" disabled={!canSellHouse} title={sellHouseTitle} onClick={() => socketFunctions.sellHouse(id)} className="btn">{t('back.sellHouse', { price: formatMoney(houseSellValue) })}</button>
                     </>
                   )
                   : null}

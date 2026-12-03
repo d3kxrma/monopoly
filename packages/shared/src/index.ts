@@ -5,6 +5,7 @@ export {
   mortgageInterest,
   calculateNetWorth,
   calculateIncomeTaxPercent,
+  houseSellRefund,
 } from './tileState';
 export { default as chestCards } from './chestCards';
 export { default as chanceCards } from './chanceCards';

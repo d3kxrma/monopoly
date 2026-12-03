@@ -1,6 +1,7 @@
 import {
   calculateNetWorth as sharedCalculateNetWorth,
   defaultPack,
+  houseSellRefund,
   mortgageInterest,
   unmortgageCost,
   type GameState,
@@ -180,7 +181,7 @@ export const sellHouse = (
   const maxHouses = Math.max(...group.map((t) => state.boardState.ownedProps[t]?.houses ?? 0));
   if (owned.houses !== maxHouses) return 'rejected.sellEvenly';
   owned.houses -= 1;
-  const refund = Math.floor(tile.houseCost / 2);
+  const refund = houseSellRefund(tile.houseCost);
   player.accountBalance += refund;
   recordTransaction(state, playerId, refund, 'tx.sellHouse', { tileID });
   sendToLog(state, 'log.soldHouse', { name: player.name, tile: tileID, price: refund });

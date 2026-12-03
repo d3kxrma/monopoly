@@ -78,4 +78,7 @@ export const calculateIncomeTaxPercent = (netWorth: number, percent = 10): numbe
   Math.floor((Math.max(0, netWorth) * percent) / 100)
 );
 
+// Refund received from the bank when selling one house/hotel (half its build cost).
+export const houseSellRefund = (houseCost: number): number => Math.floor(Math.max(0, houseCost) / 2);
+
 export default tileState;
