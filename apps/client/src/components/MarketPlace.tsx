@@ -1,5 +1,8 @@
 import { useContext } from 'react';
+import { t, tileName } from '../i18n';
 import stateContext from '../internal';
+import Icon from './Icon';
+import { formatMoney } from './dashboard/format';
 import './style/MarketPlace.css';
 
 const MarketPlace = () => {
@@ -7,50 +10,33 @@ const MarketPlace = () => {
   const { openMarket } = state.boardState;
   const items = Object.keys(openMarket);
 
+  if (!state.loaded || items.length === 0) return null;
+
   return (
-    <section className="dashboard__market-place--container">
-      <h1 className="dashboard__market-place__title">The open market:</h1>
-      <section className="dashboard__market-place">
-        <section className="dashboard__market-place__block">
-          <h3 className="dashboard__market-place__subtitle">Seller</h3>
-          {state.loaded
-            ? items.map(item => (
-              <p key={item}>{openMarket[Number(item)].sellerName}</p>
-            ))
-            : null}
-        </section>
-        <section className="dashboard__market-place__block">
-          <h3 className="dashboard__market-place__subtitle">Property</h3>
-          {state.loaded
-            ? items.map(item => (
-              <p key={item}>{openMarket[Number(item)].tileName}</p>
-            ))
-            : null}
-        </section>
-        <section className="dashboard__market-place__block">
-          <h3 className="dashboard__market-place__subtitle">Price</h3>
-          {state.loaded
-            ? items.map(item => (
-              <p key={item}>
-                $
-                {openMarket[Number(item)].price}
-                M
-              </p>
-            ))
-            : null}
-        </section>
-        <section className="dashboard__market-place__block">
-          {state.loaded
-            ? items.map(item => (
-              <div key={item} className="dashboard__market-place__buttons">
-                {openMarket[Number(item)].seller === playerId
-                  ? <p role="presentation" onClick={() => socketFunctions.removeSale(item)} className="dashboard__market-place__icon-x">❌</p>
-                  : <p role="presentation" onClick={() => socketFunctions.makeSale(item)} className="dashboard__market-place__icon-v">✓</p>}
+    <section className="panel market">
+      <h2 className="panel__title">{t('market.title')}</h2>
+      <ul className="market__list">
+        {items.map((item) => {
+          const { seller, sellerName, price } = openMarket[Number(item)];
+          return (
+            <li key={item} className="market__item">
+              <div className="market__info">
+                <span className="market__tile">{tileName(Number(item))}</span>
+                <span className="market__seller">{t('market.seller', { name: sellerName })}</span>
               </div>
-            ))
-            : null}
-        </section>
-      </section>
+              <span className="market__price">{formatMoney(price)}</span>
+              {seller === playerId
+                ? (
+                  <button type="button" className="btn btn--small btn--danger" title={t('market.removeTitle')} onClick={() => socketFunctions.removeSale(item)}>
+                    <Icon name="close" />
+                    {t('market.remove')}
+                  </button>
+                )
+                : <button type="button" className="btn btn--small btn--primary" onClick={() => socketFunctions.makeSale(item)}>{t('market.buy')}</button>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 };

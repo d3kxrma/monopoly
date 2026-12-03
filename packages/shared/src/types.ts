@@ -13,9 +13,23 @@ export type TileType =
   | 'company'
   | 'parking';
 
+// Plain text or a per-locale map (e.g. { uk: "...", en: "..." }) for custom content.
+export type LocalizedText = string | Record<string, string>;
+
 export interface Tile {
+  // Custom display name (plain string or per-locale map); falls back to nameKey / tileType.
+  name?: LocalizedText;
+  // Optional short label paired with a badge (e.g. "Metro" + "PRO").
+  shortName?: LocalizedText;
+  badge?: string;
+  // Optional localization key for generic tiles (e.g. "tile.incomeTax").
+  nameKey?: string;
   streetName: string;
   tileType: TileType;
+  // Logo filename inside `packs/<packName>/logos/` (served by the server if present).
+  logo?: string;
+  // Built-in icon name (for railroads, utilities, etc.).
+  icon?: string;
   color?: string;
   price?: number;
   // Base rent (no houses, not a monopoly).
@@ -29,8 +43,14 @@ export interface Tile {
 // A Chance / Community Chest card. Every field except `message` is an optional
 // effect; the server applies whichever ones are present (see `applyCard`).
 export interface GameCard {
-  // Text shown in the game log when the card is drawn.
+  // Optional stable identifier for the card; defaults to the card's text.
+  id?: string;
+  // Custom card text (plain string or per-locale map; supports {money:N} and {currency}).
+  text?: LocalizedText;
+  // Identifier or text sent in the log when drawn.
   message: string;
+  // Optional task / tag shown on the card.
+  task?: string;
   // Collect this amount from the bank.
   reward?: number;
   // Pay this amount to the bank.
@@ -47,6 +67,9 @@ export interface GameCard {
   payEachPlayer?: number;
   // Grant a "Get out of jail free" card the player can keep and use later.
   getOutOfJailFree?: boolean;
+  // Pay this amount per house / per hotel owned (property repairs card).
+  payPerHouse?: number;
+  payPerHotel?: number;
 }
 
 export interface Player {
@@ -58,11 +81,41 @@ export interface Player {
   jailRounds: number;
   // Number of "Get out of jail free" cards the player is holding.
   getOutOfJailCards: number;
+  // When the player went offline (ms timestamp); absent while they're connected.
+  disconnectedAt?: number;
+  // Relative URL of the player's uploaded avatar image, if any.
+  avatar?: string;
+}
+
+// A validated card & board pack sent to clients when joining a room.
+export interface PackData {
+  name: string;
+  tiles: Tile[];
+  chanceCards: GameCard[];
+  chestCards: GameCard[];
+}
+
+// Runtime pack with derived colorGroups lookup.
+export interface LoadedPack extends PackData {
+  colorGroups: Record<string, number[]>;
+}
+
+// Sent privately to a client once it has joined a room.
+export interface JoinedInfo {
+  playerId: string;
+  // Secret that lets the player reclaim their seat later; empty for spectators.
+  playerToken: string;
+  roomId: string;
+  // True when joining a room whose game has already started (read-only viewer).
+  spectator?: boolean;
+  // The card & board pack active in this room.
+  pack?: PackData;
 }
 
 export interface FinishedPlayer {
   name: string;
   color: string;
+  avatar?: string;
 }
 
 export interface OwnedProp {
@@ -97,6 +150,10 @@ export interface CurrentPlayer {
 
 export interface TurnInfo {
   canBuyProp?: boolean;
+  // Doubles rolled in a row this turn; above zero, the player rolls again.
+  doubles?: number;
+  // True if the current roll already granted the pass-GO bonus this turn.
+  passedStart?: boolean;
 }
 
 // A live auction for a property the current player declined to buy. Any active
@@ -117,12 +174,19 @@ export interface Auction {
   timer: number;
 }
 
+// A game-log line: the client turns `key` + `params` into text.
+export interface LogEntry {
+  time: string;
+  key: string;
+  params: Record<string, string | number>;
+}
+
 export interface BoardState {
   gameStarted: boolean;
   players: string[];
   finishedPlayers: Record<string, FinishedPlayer>;
   currentPlayer: CurrentPlayer;
-  logs: string[];
+  logs: LogEntry[];
   diceValue: DiceValue;
   ownedProps: Record<number, OwnedProp>;
   openMarket: Record<number, OpenMarketEntry>;
@@ -163,7 +227,7 @@ export interface OfferOnProp extends OfferInfo {
 
 // Sent back to the offering player when the owner accepts/declines.
 export interface OfferResult {
-  tileName: string;
+  tileID: number;
   price: number;
   ownerName: string;
 }

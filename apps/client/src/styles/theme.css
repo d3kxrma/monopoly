@@ -1,0 +1,77 @@
+/* Design system: every colour, radius, shadow, space and type size lives here. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, from the page up to raised controls */
+  --bg: #10141c;
+  --surface-1: #181e29;
+  --surface-2: #212938;
+  --surface-3: #2d374a;
+  --line: #3a465e;
+  --scrim: rgb(6 9 14 / 62%);
+
+  /* Text */
+  --text: #eef2f8;
+  --text-dim: #a9b5c8;
+  --ink: #10141c; /* text on bright fills */
+
+  /* Accents */
+  --accent: #ffc44d;
+  --accent-hover: #ffd47d;
+  --good: #4fd69c;
+  --bad: #ff7d7d;
+  --info: #73bcff;
+
+  /* Property groups (each also has its own symbol, see Icon.tsx) */
+  --group-brown: #cf9364;
+  --group-lightblue: #83d6f6;
+  --group-pink: #f791c9;
+  --group-orange: #ffa24d;
+  --group-red: #ff6b6b;
+  --group-yellow: #ffe26b;
+  --group-green: #4bd188;
+  --group-blue: #6c98ff;
+
+  /* Player colours, keyed by the names the server hands out */
+  --player-black: #05070a;
+  --player-white: #f4f6fa;
+  --player-orange: #ff9640;
+  --player-red: #ff5f5f;
+  --player-blue: #5a93ff;
+  --player-green: #3ecf7a;
+  --player-yellow: #ffd84d;
+  --player-grey: #9aa6b8;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  /* Radii */
+  --radius-s: 0.375rem;
+  --radius-m: 0.625rem;
+  --radius-l: 1rem;
+  --radius-full: 999px;
+
+  /* Shadows */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 35%);
+  --shadow-2: 0 4px 14px rgb(0 0 0 / 40%);
+  --shadow-3: 0 18px 50px rgb(0 0 0 / 55%);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--info);
+
+  /* Typography */
+  --font-body: 'Onest', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Unbounded', var(--font-body);
+  --text-xs: 0.75rem;
+  --text-s: 0.8125rem;
+  --text-m: 0.9375rem;
+  --text-l: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 2rem;
+
+  /* Motion */
+  --fast: 140ms ease-out;
+}

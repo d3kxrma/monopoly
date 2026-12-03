@@ -1,8 +1,12 @@
 import { useContext, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import stateContext from '../../internal';
+import Icon from '../Icon';
+import TileLogo from '../TileLogo';
+import { plural, t, tileName } from '../../i18n';
 import { useModalMotion } from './useModalMotion';
 import { formatMoney } from './format';
+import { useEffectsOn } from '../EffectsToggle';
 
 // Live auction modal: shows the tile, list price, leading bid and countdown.
 // Eligible players get a bid form (and a "No bid" pass); everyone else watches.
@@ -12,28 +16,35 @@ export default function AuctionPanel() {
   const [bidInput, setBidInput] = useState(0);
 
   const { auction } = state.boardState;
+  const pulse = useEffectsOn();
 
   return (
     <AnimatePresence>
       {state.loaded && auction
         ? (
           <motion.div key="auction-modal" className="modal__overlay" {...backdropMotion}>
-            <motion.div className="modal__card modal__card--offers" {...modalMotion}>
-              <h3 className="open-market__offer__title">
-                {`Auction: ${auction.tileName}`}
-              </h3>
-              <p>{`List price: ${formatMoney(auction.price)}`}</p>
-              <p>
-                {auction.highestBidder
-                  ? `Highest bid: ${formatMoney(auction.highestBid)} by ${auction.highestBidderName}`
-                  : 'No bids yet'}
-              </p>
-              <p>{`Closes in: ${auction.timer}s`}</p>
+            <motion.div className="modal__card" role="dialog" aria-label={t('auction.title', { tile: tileName(auction.tileID) })} {...modalMotion}>
+              <h2 className="modal__title">
+                <Icon name="gavel" />
+                <TileLogo id={auction.tileID} big />
+                {t('auction.title', { tile: tileName(auction.tileID) })}
+              </h2>
+              <dl className="modal__facts">
+                <dt>{t('auction.listPrice')}</dt>
+                <dd>{formatMoney(auction.price)}</dd>
+                <dt>{auction.highestBidder ? t('auction.highestBid', { name: auction.highestBidderName ?? '' }) : t('auction.noBids')}</dt>
+                {/* A new bid remounts the sum, which pulses once. */}
+                <dd key={auction.highestBid} className={pulse && auction.highestBidder ? 'fx-bid' : undefined}>
+                  {auction.highestBidder ? formatMoney(auction.highestBid) : '—'}
+                </dd>
+                <dt>{t('timeLeftLabel')}</dt>
+                <dd>{plural(auction.timer, 'plural.second')}</dd>
+              </dl>
               {auction.active.includes(playerId as string)
                 ? (
                   <>
                     <form
-                      className="open-market__offer__buttons"
+                      className="modal__actions"
                       onSubmit={e => {
                         e.preventDefault();
                         socketFunctions.placeBid(bidInput);
@@ -41,32 +52,33 @@ export default function AuctionPanel() {
                       }}
                     >
                       <input
-                        className="open-market__sell-toast__input"
+                        className="field"
                         type="number"
                         min={auction.highestBid + 1}
                         value={bidInput || ''}
                         onChange={e => setBidInput(parseInt(e.target.value, 10) || 0)}
-                        placeholder="Your bid"
+                        placeholder={t('auction.yourBid')}
+                        aria-label={t('auction.yourBid')}
                       />
-                      <button className="open-market__sell-toast__button--yes" type="submit">Bid</button>
+                      <button className="btn btn--primary" type="submit">{t('auction.bid')}</button>
                     </form>
                     {auction.highestBidder === playerId
-                      ? <p>You have the leading bid.</p>
+                      ? <p className="modal__hint">{t('auction.leading')}</p>
                       : auction.passed.includes(playerId as string)
-                        ? <p>You declined — place a bid to rejoin.</p>
+                        ? <p className="modal__hint">{t('auction.declined')}</p>
                         : (
                           <button
-                            className="open-market__sell-toast__button--no"
+                            className="btn btn--danger"
                             type="button"
-                            title="Decline to bid for now (a new bid re-opens the floor)"
+                            title={t('auction.passTitle')}
                             onClick={() => socketFunctions.passBid()}
                           >
-                            No bid
+                            {t('auction.pass')}
                           </button>
                         )}
                   </>
                 )
-                : <p>You&apos;re watching this auction.</p>}
+                : <p className="modal__hint">{t('auction.watching')}</p>}
             </motion.div>
           </motion.div>
         )

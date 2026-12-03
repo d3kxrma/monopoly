@@ -1,0 +1,111 @@
+.lobby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 30rem;
+  text-align: center;
+}
+
+.lobby__title {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-l), 4vmin, var(--text-2xl));
+  line-height: 1.15;
+}
+
+.lobby__hint {
+  color: var(--text-dim);
+}
+
+.lobby__code {
+  padding: var(--space-2) var(--space-4);
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-m);
+  color: var(--accent);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.lobby__players {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.lobby__player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.lobby__host {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.lobby__host .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.lobby__kick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-right: -0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color var(--fast), background var(--fast);
+}
+
+.lobby__kick:hover {
+  background: color-mix(in srgb, var(--bad) 20%, transparent);
+  color: var(--bad);
+}
+
+.lobby__kick .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.lobby__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lobby__spectator-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lobby__spectator-btn .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* The roster below the board already lists everyone. */
+@media (max-width: 600px) {
+  .lobby {
+    gap: var(--space-2);
+  }
+
+  .lobby__players {
+    display: none;
+  }
+}

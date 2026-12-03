@@ -1,16 +1,21 @@
 import { useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import stateContext from '../../internal';
-import tileNames from '../BoardInitState';
+import Icon from '../Icon';
+import { t, tileName } from '../../i18n';
+import { useActivePack } from '../../packStore';
 import { useModalMotion } from './useModalMotion';
+import { formatMoney } from './format';
 
 // Offered to the current player when they land on an unowned property: buy it at
 // list price, or send it to auction. `tokenArrived` lets Dashboard hold the
 // prompt until the player's token has finished walking to the landing tile.
 export default function BuyPrompt({ tokenArrived }: { tokenArrived: boolean }) {
   const { state, socketFunctions, playerId } = useContext(stateContext);
+  const { tiles } = useActivePack();
   const { backdropMotion, modalMotion } = useModalMotion();
   const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
+  const currentTile = myPlayer ? tiles[myPlayer.currentTile] : undefined;
 
   const show = state.loaded
     && state.boardState.currentPlayer.id === playerId
@@ -22,22 +27,31 @@ export default function BuyPrompt({ tokenArrived }: { tokenArrived: boolean }) {
       {show
         ? (
           <motion.div key="buy-modal" className="modal__overlay" {...backdropMotion}>
-            <motion.div className="modal__card" {...modalMotion}>
-              {myPlayer && tileNames[myPlayer.currentTile]
+            <motion.div className="modal__card" role="dialog" aria-label={t('buy.yes')} {...modalMotion}>
+              {myPlayer && currentTile
                 ? (
-                  <h3 className="open-market__sell-toast__title">
-                    {`Buy ${tileNames[myPlayer.currentTile].streetName} for $${tileNames[myPlayer.currentTile].price}M?`}
-                  </h3>
+                  <>
+                    <h2 className="modal__title">
+                      <Icon name="house" />
+                      {t('buy.title', { tile: tileName(myPlayer.currentTile) })}
+                    </h2>
+                    <dl className="modal__facts">
+                      <dt>{t('buy.price')}</dt>
+                      <dd>{formatMoney(currentTile.price ?? 0)}</dd>
+                      <dt>{t('buy.balance')}</dt>
+                      <dd>{formatMoney(myPlayer.accountBalance)}</dd>
+                    </dl>
+                  </>
                 )
-                : <h3 className="open-market__sell-toast__title">Buy this property?</h3>}
-              <section className="center__dashboard__button__purchase">
-                <button className="button__purchase--yes" type="button" onClick={() => socketFunctions.buyProperty()}>
-                  Buy property
+                : <h2 className="modal__title">{t('buy.titleUnknown')}</h2>}
+              <div className="modal__actions">
+                <button className="btn btn--primary btn--big" type="button" onClick={() => socketFunctions.buyProperty()}>
+                  {t('buy.yes')}
                 </button>
-                <button className="button__purchase--no" type="button" onClick={() => socketFunctions.declineProperty()}>
-                  Auction it instead
+                <button className="btn btn--big" type="button" onClick={() => socketFunctions.declineProperty()}>
+                  {t('buy.auction')}
                 </button>
-              </section>
+              </div>
             </motion.div>
           </motion.div>
         )

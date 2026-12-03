@@ -12,11 +12,13 @@ export default defineConfig(({ mode }) => {
   const fileEnv = loadEnv(mode, process.cwd(), 'VITE_');
   const { env: processEnv } = process;
   const socketUrl = fileEnv.VITE_SOCKET_URL || processEnv.VITE_SOCKET_URL || '';
+  const defaultLocale = fileEnv.VITE_DEFAULT_LOCALE || processEnv.VITE_DEFAULT_LOCALE || '';
 
   return {
     plugins: [react()],
     define: {
       __SOCKET_URL__: JSON.stringify(socketUrl),
+      __DEFAULT_LOCALE__: JSON.stringify(defaultLocale),
     },
     server: {
       port: 5173,
@@ -24,6 +26,12 @@ export default defineConfig(({ mode }) => {
         '/socket.io': {
           target: 'http://localhost:8080',
           ws: true,
+        },
+        '/avatars': {
+          target: 'http://localhost:8080',
+        },
+        '/api': {
+          target: 'http://localhost:8080',
         },
       },
     },

@@ -12,6 +12,7 @@ import { registerAuctionHandlers } from './auction';
 // table of contents for the socket layer.
 export function registerSocketHandlers(io: AppServer): void {
   io.on('connection', (socket) => {
+    socket.data.playerId = socket.id;
     registerPlayerHandlers(io, socket);
     registerTurnHandlers(io, socket);
     registerChatHandlers(io, socket);

@@ -4,20 +4,30 @@ import {
   useContext,
   useReducer,
   useMemo,
+  useRef,
+  type CSSProperties,
 } from 'react';
-import { LayoutGroup } from 'framer-motion';
 import './style/Board.css';
 import stateContext from '../internal';
 import displayPositionsContext from '../displayPositionsContext';
-import useSteppedPositions from '../useSteppedPositions';
+import useTokenMoves from '../useTokenMoves';
+import useGameEffects from '../effects/useGameEffects';
+import EffectsLayer, { TrailLayer } from './EffectsLayer';
 import Tile from './Tile';
-import initialState from './BoardInitState';
+import Tokens from './Tokens';
+import Track from './Track';
+import { orderOf, tileSpots, trackLayout } from './boardLayout';
+import getBoardInitState from './BoardInitState';
 import Dice from './Dice';
+import Lobby from './Lobby';
 import Log from './Log';
 import Dashboard from './Dashboard';
+import JailPanel from './dashboard/JailPanel';
 import cardFlipContext, { type CardFlipAction } from '../cardFlipContext';
 import sellPromptContext from '../sellPromptContext';
-import backOfCards, { type BackCard } from './backOfCards';
+import { getBackOfCards, type BackCard } from './backOfCards';
+import { useLocale } from '../i18n';
+import { useActivePack } from '../packStore';
 import type { SalePrompt } from '../types';
 
 const reducer = (state: BackCard[], action: CardFlipAction): BackCard[] => {
@@ -30,21 +40,58 @@ const reducer = (state: BackCard[], action: CardFlipAction): BackCard[] => {
 };
 
 function Board() {
-  const [cardsBack, dispatch] = useReducer(reducer, backOfCards);
-  const { playerId, state } = useContext(stateContext);
+  const locale = useLocale();
+  const pack = useActivePack();
+  const [cardsBack, dispatch] = useReducer(reducer, undefined, getBackOfCards);
+  const { playerId, state, socket } = useContext(stateContext);
 
-  // Authoritative tile per player, from the server. The stepper walks the shown
-  // positions toward these one tile at a time.
-  const actualPositions = useMemo(() => {
-    const positions: Record<string, number> = {};
-    Object.keys(state.players).forEach((key) => {
-      positions[key] = state.players[key].currentTile;
+  // Rebuild localized card back labels whenever the active language or pack changes.
+  useEffect(() => {
+    dispatch({
+      type: 'FLIP_CARD',
+      payload: getBackOfCards().map((card, i) => (
+        cardsBack[i]?.clicked ? { ...card, clicked: true } : card
+      )),
     });
-    return positions;
-  }, [state.players]);
-  const displayPositions = useSteppedPositions(actualPositions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale, pack]);
 
-  const [tiles] = useState(initialState);
+  // The track is laid out in pixels, so follow the board's size.
+  const boardRef = useRef<HTMLElement>(null);
+  const [boardSize, setBoardSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      setBoardSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(board);
+    return () => observer.disconnect();
+  }, []);
+  const layout = useMemo(() => trackLayout(boardSize.width, boardSize.height), [boardSize]);
+  const playerIds = Object.keys(state.players);
+  const orderOfPlayer = (id: string) => orderOf(state.players[id]?.color ?? '', playerIds.indexOf(id));
+
+  // Tokens walk to the server's positions tile by tile; the shown tiles lag.
+  const tokenElements = useRef<Record<string, HTMLElement | null>>({});
+  // Where token `id` stands on `tile`, sharing it with the tokens placed there.
+  const spotOf = (id: string, tile: number, anchors: Record<string, number>) => {
+    const here = playerIds
+      .filter(other => other === id || (anchors[other] ?? state.players[other].currentTile) === tile)
+      .sort((a, b) => orderOfPlayer(a) - orderOfPlayer(b));
+    return tileSpots(layout, tile, here.length)[here.indexOf(id)];
+  };
+  const tokenMoves = useTokenMoves(state, socket, tokenElements, spotOf);
+  const displayPositions = tokenMoves.positions;
+  useGameEffects(state, socket, tokenMoves.moving);
+  // Highlight the tile of the walking token, or of whoever's turn it is.
+  const highlightedId = tokenMoves.moving[0] ?? state.boardState.currentPlayer.id;
+  const tokenSpots = playerIds.flatMap((id) => {
+    const spot = spotOf(id, tokenMoves.anchors[id] ?? state.players[id].currentTile, tokenMoves.anchors);
+    return spot ? [{ id, spot }] : [];
+  });
+
+  const tiles = useMemo(() => getBoardInitState(pack.tiles), [pack]);
   const [openSale, setOpenSale] = useState<SalePrompt | false>(false);
   const [privateSale, setPrivateSale] = useState<SalePrompt | false>(false);
 
@@ -55,7 +102,7 @@ function Board() {
     if (!anyFlipped) return undefined;
     const onDocumentClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && target.closest('.Tile, .tile-back--container')) return;
+      if (target && target.closest('.Tile, .property-card')) return;
       dispatch({
         type: 'FLIP_CARD',
         payload: cardsBack.map(card => (card.clicked ? { ...card, clicked: false } : card)),
@@ -84,36 +131,48 @@ function Board() {
     }}
     >
       <cardFlipContext.Provider value={{ cardsBack, dispatch }}>
-        <displayPositionsContext.Provider value={displayPositions}>
-          <section className="Board">
-            <LayoutGroup>
-              {
-                tiles.map((tile, index) => {
-                  if (index === 0) {
-                    return <Tile key={index} position="tile__start" id={index} initState={tile} />;
-                  }
-                  if (index > 0 && index <= 10) {
-                    return <Tile key={index} position="tile__horizontal--bottom" id={index} initState={tile} />;
-                  }
-                  if (index >= 11 && index <= 19) {
-                    return <Tile key={index} position="tile__vertical--left" id={index} initState={tile} />;
-                  }
-                  if (index >= 20 && index <= 30) {
-                    return <Tile key={index} position="tile__horizontal--top" id={index} initState={tile} />;
-                  }
-                  if (index >= 31 && index <= 39) {
-                    return <Tile key={index} position="tile__vertical--right" id={index} initState={tile} />;
-                  }
-                  return null;
-                })
-              }
-            </LayoutGroup>
-            <section className="center">
-              <Dice />
-              <Log />
-              <Dashboard />
+        <displayPositionsContext.Provider value={tokenMoves}>
+          <div className="game">
+            <section
+              className="Board"
+              ref={boardRef}
+              style={{ '--track-x': `${layout.trackX}px`, '--track-y': `${layout.trackY}px` } as CSSProperties}
+            >
+              {tiles.map((tile, index) => (
+                <Tile
+                  key={index}
+                  id={index}
+                  initState={tile}
+                  occupied={Object.values(displayPositions).includes(index)}
+                  current={displayPositions[highlightedId] === index}
+                />
+              ))}
+              <section className="center">
+                {state.boardState.gameStarted
+                  ? (
+                    <>
+                      <Dice />
+                      <JailPanel />
+                    </>
+                  )
+                  : <Lobby />}
+              </section>
+              {boardSize.width > 0
+                ? (
+                  <>
+                    <Track layout={layout} currentTile={displayPositions[highlightedId] ?? -1} />
+                    <TrailLayer />
+                    <Tokens spots={tokenSpots} moving={tokenMoves.moving} elements={tokenElements} />
+                  </>
+                )
+                : null}
             </section>
-          </section>
+            <EffectsLayer />
+            <aside className="game__side">
+              <Dashboard />
+              <Log />
+            </aside>
+          </div>
         </displayPositionsContext.Provider>
       </cardFlipContext.Provider>
     </sellPromptContext.Provider>

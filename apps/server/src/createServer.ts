@@ -4,6 +4,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { Server } from 'socket.io';
 import rateLimit from 'express-rate-limit';
+import { getRoomAvatar } from './rooms';
+import { getAvailablePackNames, getPackLogoPath } from './packs';
 import type { AppServer } from './socket/types';
 
 const { env } = process;
@@ -33,6 +35,42 @@ export function createServer(): { server: HttpServer; io: AppServer } {
   });
 
   app.get('/healthz', (_req, res) => res.status(200).send('ok'));
+
+  // List validated card packs discovered in the `packs/` directory.
+  app.get('/api/packs', (_req, res) => {
+    if (typeof corsOrigin === 'string') {
+      res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    }
+    res.json({ packs: getAvailablePackNames() });
+  });
+
+  // Serve logos bundled inside `packs/<packName>/logos/<fileName>`.
+  app.get('/api/packs/:packName/logos/:fileName', (req, res) => {
+    const logoPath = getPackLogoPath(req.params.packName, req.params.fileName);
+    if (!logoPath) {
+      res.status(404).end();
+      return;
+    }
+    if (typeof corsOrigin === 'string') {
+      res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.sendFile(logoPath);
+  });
+
+  // Serve room-scoped player avatars; returns 404 once the room is deleted.
+  app.get('/avatars/:roomId/:avatarId', (req, res) => {
+    const avatar = getRoomAvatar(req.params.roomId, req.params.avatarId);
+    if (!avatar) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', avatar.mime);
+    res.setHeader('Cache-Control', 'public, max-age=3600, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(avatar.buffer);
+  });
 
   if (env.NODE_ENV === 'production') {
     const clientDist = env.CLIENT_DIST

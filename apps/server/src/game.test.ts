@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import type { GameState, Player } from '@monopoly/shared';
+import {
+  describe, it, expect, vi, afterEach,
+} from 'vitest';
+import { chanceCards, unmortgageCost, type GameState, type Player } from '@monopoly/shared';
 import {
   sanitizeName,
-  escapeHtml,
   movePlayer,
   ownsFullGroup,
   streetRent,
@@ -10,6 +11,7 @@ import {
   sellHouse,
   mortgageProperty,
   unmortgageProperty,
+  handleRoll,
   handleJailRoll,
   applyCard,
   resolveTile,
@@ -75,19 +77,13 @@ const own = (
 // Brown group is tiles 1 and 3 (Parker St. / Tyne St.), houseCost 50.
 const BROWN = [1, 3];
 
-describe('sanitizeName / escapeHtml', () => {
+describe('sanitizeName', () => {
   it('strips markup characters and trims', () => {
     expect(sanitizeName('  <b>Bob</b>  ')).toBe('bBob/b');
   });
 
   it('caps the name at 20 characters', () => {
     expect(sanitizeName('a'.repeat(50))).toHaveLength(20);
-  });
-
-  it('escapes HTML-significant characters', () => {
-    expect(escapeHtml('<script>"x" & \'y\'')).toBe(
-      '&lt;script&gt;&quot;x&quot; &amp; &#039;y&#039;',
-    );
   });
 });
 
@@ -100,7 +96,7 @@ describe('movePlayer', () => {
     expect(state.players.p1.accountBalance).toBe(1500);
   });
 
-  it('wraps the board and pays $200 for passing GO', () => {
+  it('wraps the board and pays 200 ₴ for passing GO', () => {
     const state = makeState();
     addPlayer(state, 'p1', { currentTile: 39, accountBalance: 1500 });
     movePlayer(state, 'p1', 3);
@@ -253,6 +249,18 @@ describe('mortgageProperty / unmortgageProperty', () => {
     expect(state.players.p1.accountBalance).toBe(67);
   });
 
+  it('charges exactly 10% interest, without float rounding errors', () => {
+    // 180 / 2 * 1.1 is 99.00000000000001 in floating point, which used to round up to 100.
+    expect(unmortgageCost(180)).toBe(99);
+    expect(unmortgageCost(100)).toBe(55);
+    expect(unmortgageCost(150)).toBe(83);
+    const state = makeState();
+    addPlayer(state, 'p1', { accountBalance: 500 });
+    own(state, 16, 'p1', { mortgaged: true });
+    unmortgageProperty(state, 'p1', 16);
+    expect(state.players.p1.accountBalance).toBe(401);
+  });
+
   it('will not lift a mortgage the player cannot afford', () => {
     const state = makeState();
     addPlayer(state, 'p1', { accountBalance: 10 });
@@ -260,6 +268,81 @@ describe('mortgageProperty / unmortgageProperty', () => {
     unmortgageProperty(state, 'p1', 1);
     expect(state.boardState.ownedProps[1].mortgaged).toBe(true);
     expect(state.players.p1.accountBalance).toBe(10);
+  });
+});
+
+describe('handleRoll doubles', () => {
+  // Two players with p1 to roll; tile 20 (Free Parking) never needs a decision.
+  const start = (over: Partial<Player> = {}) => {
+    const state = makeState();
+    addPlayer(state, 'p1', over);
+    addPlayer(state, 'p2');
+    return state;
+  };
+
+  it('lets the player roll again after a double', () => {
+    const state = start({ currentTile: 16 });
+    handleRoll(state, 'p1', { dice1: 2, dice2: 2 });
+    expect(state.players.p1.currentTile).toBe(20);
+    expect(state.boardState.currentPlayer).toEqual({ id: 'p1', hasMoved: false });
+    expect(state.turnInfo.doubles).toBe(1);
+  });
+
+  it('passes the turn on after a non-double, also after an extra roll', () => {
+    const state = start({ currentTile: 16 });
+    handleRoll(state, 'p1', { dice1: 2, dice2: 2 });
+    state.players.p1.currentTile = 17;
+    handleRoll(state, 'p1', { dice1: 1, dice2: 2 });
+    expect(state.boardState.currentPlayer.id).toBe('p2');
+    expect(state.turnInfo.doubles).toBeUndefined();
+  });
+
+  it('sends the player to jail on the third double without moving', () => {
+    const state = start({ currentTile: 38, accountBalance: 1500 });
+    state.turnInfo.doubles = 2;
+    handleRoll(state, 'p1', { dice1: 6, dice2: 6 });
+    expect(state.players.p1.isJail).toBe(true);
+    expect(state.players.p1.currentTile).toBe(10);
+    expect(state.players.p1.accountBalance).toBe(1500);
+    expect(state.boardState.currentPlayer.id).toBe('p2');
+    expect(state.turnInfo.doubles).toBeUndefined();
+  });
+
+  it('gives no extra roll when the double lands on go-to-jail', () => {
+    const state = start({ currentTile: 26 });
+    handleRoll(state, 'p1', { dice1: 2, dice2: 2 });
+    expect(state.players.p1.isJail).toBe(true);
+    expect(state.boardState.currentPlayer.id).toBe('p2');
+  });
+
+  it('waits for the buy decision, then lets the player roll again', () => {
+    const state = start({ currentTile: 1 });
+    handleRoll(state, 'p1', { dice1: 1, dice2: 1 });
+    expect(state.turnInfo.canBuyProp).toBe(true);
+    expect(state.boardState.currentPlayer.hasMoved).toBe(true);
+    nextTurn(state);
+    expect(state.boardState.currentPlayer).toEqual({ id: 'p1', hasMoved: false });
+    expect(state.turnInfo.canBuyProp).toBeUndefined();
+  });
+
+  it('does not pass the extra roll to another player on bankruptcy', () => {
+    const state = start({ currentTile: 2, accountBalance: 100 });
+    addPlayer(state, 'p3');
+    // Income Tax on tile 4 is 200.
+    handleRoll(state, 'p1', { dice1: 1, dice2: 1 });
+    expect(state.players.p1).toBeUndefined();
+    expect(state.boardState.currentPlayer.id).toBe('p2');
+    expect(state.turnInfo.doubles).toBeUndefined();
+  });
+
+  it('gives no extra roll for a double that gets the player out of jail', () => {
+    const state = start({ currentTile: 10, isJail: true });
+    // 10 + 6 = 16, an unowned street: the player decides to buy, then the turn passes.
+    handleJailRoll(state, 'p1', { dice1: 3, dice2: 3 });
+    expect(state.turnInfo.canBuyProp).toBe(true);
+    expect(state.boardState.currentPlayer).toEqual({ id: 'p1', hasMoved: true });
+    nextTurn(state);
+    expect(state.boardState.currentPlayer.id).toBe('p2');
   });
 });
 
@@ -284,6 +367,19 @@ describe('handleJailRoll', () => {
     expect(state.players.p1.currentTile).toBe(13);
   });
 
+  it('plays out the tile reached on leaving: rent to its owner', () => {
+    const state = makeState();
+    addPlayer(state, 'p2', { accountBalance: 1500 });
+    addPlayer(state, 'p1', { isJail: true, jailRounds: 2, currentTile: 10 });
+    state.boardState.currentPlayer.id = 'p1';
+    own(state, 13, 'p2');
+    handleJailRoll(state, 'p1', { dice1: 1, dice2: 2 });
+    // Tile 13 has a base rent of 10.
+    expect(state.players.p1.accountBalance).toBe(1490);
+    expect(state.players.p2.accountBalance).toBe(1510);
+    expect(state.boardState.currentPlayer.id).toBe('p2');
+  });
+
   it('stays jailed and counts the round on a non-double', () => {
     const state = makeState();
     addPlayer(state, 'p2');
@@ -293,6 +389,59 @@ describe('handleJailRoll', () => {
     expect(state.players.p1.isJail).toBe(true);
     expect(state.players.p1.jailRounds).toBe(1);
     expect(state.players.p1.currentTile).toBe(10);
+  });
+});
+
+describe('card moves', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  // Make the next card drawn from the Chance deck the one matching `predicate`.
+  const drawChance = (predicate: (card: (typeof chanceCards)[number]) => boolean) => {
+    const index = chanceCards.findIndex(predicate);
+    expect(index).toBeGreaterThanOrEqual(0);
+    vi.spyOn(Math, 'random').mockReturnValue((index + 0.5) / chanceCards.length);
+  };
+
+  it('plays out the tile an "advance to" card moves the player to', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { currentTile: 7 });
+    addPlayer(state, 'p2', { accountBalance: 1500 });
+    own(state, 39, 'p2');
+    drawChance(card => card.moveToTile === 39);
+    resolveTile(state, 'p1', 7);
+    expect(state.players.p1.currentTile).toBe(39);
+    // Tile 39 has a base rent of 50.
+    expect(state.players.p1.accountBalance).toBe(1450);
+    expect(state.players.p2.accountBalance).toBe(1550);
+  });
+
+  it('offers to buy an unowned tile reached by a card', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { currentTile: 7 });
+    addPlayer(state, 'p2');
+    drawChance(card => card.moveBy === -3);
+    resolveTile(state, 'p1', 7);
+    expect(state.players.p1.currentTile).toBe(4);
+    // Tile 4 is Income Tax: paid at once, then the turn passes.
+    expect(state.players.p1.accountBalance).toBe(1300);
+    expect(state.boardState.currentPlayer.id).toBe('p2');
+    drawChance(card => card.moveToTile === 24);
+    state.boardState.currentPlayer.id = 'p1';
+    state.players.p1.currentTile = 22;
+    resolveTile(state, 'p1', 7);
+    expect(state.players.p1.currentTile).toBe(24);
+    expect(state.turnInfo.canBuyProp).toBe(true);
+    expect(state.boardState.currentPlayer.id).toBe('p1');
+  });
+
+  it('does not play out the jail tile after a go-to-jail card', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { currentTile: 7 });
+    addPlayer(state, 'p2');
+    drawChance(card => Boolean(card.goToJail));
+    resolveTile(state, 'p1', 7);
+    expect(state.players.p1.isJail).toBe(true);
+    expect(state.boardState.currentPlayer.id).toBe('p2');
   });
 });
 
@@ -341,6 +490,32 @@ describe('applyCard', () => {
     addPlayer(state, 'p1', { currentTile: 2 });
     applyCard(state, 'p1', { message: 'go back 3', moveBy: -3 });
     expect(state.players.p1.currentTile).toBe(39);
+  });
+
+  it('does not pay the pass-GO bonus twice when Advance to GO follows crossing Start on the same roll', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { currentTile: 37, accountBalance: 1000 });
+    movePlayer(state, 'p1', 5); // lands on tile 2 (Chest), +200 for passing Start
+    expect(state.players.p1.accountBalance).toBe(1200);
+    expect(state.turnInfo.passedStart).toBe(true);
+
+    applyCard(state, 'p1', { message: 'card.chest.advanceToGo', moveToTile: 0, reward: 200 });
+    expect(state.players.p1.currentTile).toBe(0);
+    expect(state.players.p1.accountBalance).toBe(1200);
+  });
+
+  it('charges repairs based on owned houses and hotels (0 when player has none)', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { accountBalance: 1000 });
+    own(state, 1, 'p1', { houses: 0 });
+    applyCard(state, 'p1', { message: 'card.repairs', payPerHouse: 25, payPerHotel: 100 });
+    expect(state.players.p1.accountBalance).toBe(1000);
+
+    // 3 houses (75) + 1 hotel (100) = 175
+    own(state, 1, 'p1', { houses: 3 });
+    own(state, 3, 'p1', { houses: 5 });
+    applyCard(state, 'p1', { message: 'card.repairs', payPerHouse: 25, payPerHotel: 100 });
+    expect(state.players.p1.accountBalance).toBe(825);
   });
 });
 
@@ -421,7 +596,7 @@ describe('nextTurn', () => {
 describe('checkBalance / winner', () => {
   it('removes a bankrupt player, releases their property, and declares a winner', () => {
     const state = makeState();
-    addPlayer(state, 'p1', { accountBalance: 0 });
+    addPlayer(state, 'p1', { accountBalance: -1 });
     addPlayer(state, 'p2', { accountBalance: 1500 });
     own(state, 1, 'p1');
     checkBalance(state);
@@ -429,6 +604,15 @@ describe('checkBalance / winner', () => {
     expect(state.boardState.finishedPlayers.p1).toBeDefined();
     expect(state.boardState.ownedProps[1]).toBeUndefined();
     expect(state.boardState.winner?.name).toBe('Player');
+  });
+
+  it('keeps a player with exactly 0 in the game', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { accountBalance: 0 });
+    addPlayer(state, 'p2', { accountBalance: 1500 });
+    checkBalance(state);
+    expect(state.players.p1).toBeDefined();
+    expect(state.boardState.winner).toBeNull();
   });
 
   it('does not declare a winner while nobody has been eliminated', () => {

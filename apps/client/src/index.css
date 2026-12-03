@@ -1,60 +1,186 @@
+@import './styles/theme.css';
+
+@font-face {
+  font-family: 'Onest';
+  src: url('./fonts/onest-cyrillic.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Onest';
+  src: url('./fonts/onest-latin.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+02BB-02BC, U+2000-206F, U+20AC, U+2212;
+}
+
+/* Only for the hryvnia sign. */
+@font-face {
+  font-family: 'Onest';
+  src: url('./fonts/onest-hryvnia.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+20B4;
+}
+
+@font-face {
+  font-family: 'Unbounded';
+  src: url('./fonts/unbounded-cyrillic.woff2') format('woff2');
+  font-weight: 600 800;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Unbounded';
+  src: url('./fonts/unbounded-latin.woff2') format('woff2');
+  font-weight: 600 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+02BB-02BC, U+2000-206F, U+20AC, U+2212;
+}
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-family: 'Avenir', sans-serif;
-}
-
-html, body, #root {
-  height: 100%;
-  /* The board is sized to the viewport (100vh); flipped cards overhang their
-     tile on purpose, so clip the overhang instead of letting it grow the page
-     and spawn scrollbars. */
-  overflow: hidden;
 }
 
 body {
-  cursor: url('./cursor.png'), auto;
-  /* Matches the board's capped width (min(100vw, 180vh)) so text is the same
-     size as the original 0.8vw on normal screens, but caps on ultra-wide
-     windows instead of growing unboundedly. */
-  font-size: calc(min(100vw, 180vh) * 0.008);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--text-m);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  outline: none;
-}
-
-button:disabled{
-  outline: none;
-}
-
-button:hover {
   cursor: pointer;
 }
 
-.open-market__sell-toast__close {
-  position: absolute;
-  top: 1vmin;
-  right: 1.5vmin;
-  cursor: pointer;
-  font-size: 2vmin;
-  line-height: 1;
+button:disabled {
+  cursor: not-allowed;
 }
 
-.log-chat-name {
-  text-shadow: 0px 0px 1px black;
-  /* letter-spacing: 0.2vmin;
-  text-shadow:
-  -0.5px -0.5px 0 #000,  
-   0.5px -0.5px 0 #000,
-   -0.5px 0.5px 0 #000,
-    0.5px 0.5px 0 #000; */
-  font-weight: bold;
-
+ul {
+  list-style: none;
 }
 
-.bankrupt-message {
-  color: red;
-  font-weight: bold;
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---- Buttons ---- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface-3);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  transition: background var(--fast), border-color var(--fast), transform var(--fast);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--text-dim);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  background: var(--surface-2);
+  color: var(--text-dim);
+  opacity: 0.65;
+}
+
+.btn--primary:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.btn--primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.btn--danger:not(:disabled) {
+  border-color: var(--bad);
+  background: transparent;
+  color: var(--bad);
+}
+
+.btn--big {
+  min-height: 3.25rem;
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--text-l);
+}
+
+.btn--small {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-s);
+}
+
+/* ---- Form fields ---- */
+
+.field {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.field::placeholder {
+  color: var(--text-dim);
+}
+
+/* ---- Panels ---- */
+
+.panel {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface-1);
+}
+
+.panel__title {
+  margin-bottom: var(--space-2);
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

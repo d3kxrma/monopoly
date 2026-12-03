@@ -4,6 +4,7 @@
 
 import type {
   GameState,
+  JoinedInfo,
   SaleInfo,
   OfferInfo,
   OfferOnProp,
@@ -12,15 +13,25 @@ import type {
 } from './types';
 
 export interface ServerToClientEvents {
+  joined: (info: JoinedInfo) => void;
+  // Sent when a player cannot join a room (e.g. duplicate nickname): the key
+  // of the reason (client: src/i18n/uk.ts).
+  'join error': (reason: string) => void;
   update: (state: GameState) => void;
   'offer on prop': (info: OfferOnProp) => void;
   'offer declined': (info: OfferResult) => void;
   'offer accepted': (info: OfferResult) => void;
+  // Sent only to a player whose action was refused: the key of the reason
+  // (client: src/i18n/uk.ts). Older clients just ignore it.
+  rejected: (reason: string) => void;
 }
 
 export interface ClientToServerEvents {
-  'new player': (name: string, roomId: string) => void;
+  'new player': (name: string, roomId: string, playerToken: string, avatar?: string, packName?: string) => void;
   'start game': (payload: string) => void;
+  // Lobby controls (before game start): host can kick a player; any seated player can switch to spectator.
+  'kick player': (targetId: string) => void;
+  'become spectator': () => void;
   'send chat': (message: string) => void;
   // The server rolls the dice, moves the player, and resolves the tile it lands
   // on — clients no longer generate dice or drive movement (anti-cheat).
@@ -52,4 +63,8 @@ export type InterServerEvents = Record<string, never>;
 
 export interface SocketData {
   roomId?: string;
+  // The seat this socket plays: its own id, or the original one after a reconnect.
+  playerId: string;
+  // Sanitised display name (also kept for spectators so their chat messages show a name).
+  playerName?: string;
 }

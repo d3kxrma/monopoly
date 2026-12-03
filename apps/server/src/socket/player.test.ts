@@ -1,0 +1,332 @@
+import {
+  describe, it, expect, vi, afterEach,
+} from 'vitest';
+import { deleteRoom, getRoom, getRoomAvatar } from '../rooms';
+import { registerChatHandlers } from './chat';
+import { registerPlayerHandlers } from './player';
+import { registerTurnHandlers } from './turn';
+import type { AppServer, AppSocket } from './types';
+
+type SocketHandler = (...args: never[]) => void;
+
+// 1x1 transparent PNG
+const SAMPLE_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const SAMPLE_JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+
+const createdRooms: string[] = [];
+
+const makeIo = () => {
+  const roomEmit = vi.fn();
+  const socketsLeave = vi.fn();
+  const io = {
+    to: vi.fn(() => ({ emit: roomEmit })),
+    in: vi.fn(() => ({ socketsLeave })),
+    sockets: { adapter: { rooms: new Map() } },
+  } as unknown as AppServer;
+  return { io, roomEmit, socketsLeave };
+};
+
+const makeSocket = (id: string) => {
+  const handlers: Record<string, (...args: unknown[]) => void> = {};
+  const emit = vi.fn();
+  const join = vi.fn();
+  const disconnectSockets = vi.fn();
+  const socket = {
+    id,
+    data: { playerId: id },
+    on: vi.fn((event: string, fn: SocketHandler) => {
+      handlers[event] = fn as (...args: unknown[]) => void;
+    }),
+    emit,
+    join,
+    to: vi.fn(() => ({ disconnectSockets })),
+  } as unknown as AppSocket;
+  return {
+    socket, handlers, emit, join, disconnectSockets,
+  };
+};
+
+afterEach(() => {
+  while (createdRooms.length > 0) {
+    const id = createdRooms.pop();
+    if (id) deleteRoom(id);
+  }
+});
+
+describe('registerPlayerHandlers duplicate nickname check', () => {
+  it('allows unique names and rejects duplicate names in the same room (case-insensitive)', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-DUP-1';
+    createdRooms.push(roomId);
+
+    const first = makeSocket('s1');
+    registerPlayerHandlers(io, first.socket);
+    first.handlers['new player']('Марічка', roomId, '');
+
+    expect(first.emit).toHaveBeenCalledWith('joined', expect.objectContaining({ playerId: 's1', roomId }));
+
+    // Exact match
+    const second = makeSocket('s2');
+    registerPlayerHandlers(io, second.socket);
+    second.handlers['new player']('Марічка', roomId, '');
+
+    expect(second.emit).toHaveBeenCalledWith('join error', 'error.nameTaken');
+    expect(second.emit).not.toHaveBeenCalledWith('joined', expect.anything());
+    expect(second.join).not.toHaveBeenCalled();
+    expect(second.socket.data.roomId).toBeUndefined();
+
+    // Case-insensitive + extra spaces
+    const third = makeSocket('s3');
+    registerPlayerHandlers(io, third.socket);
+    third.handlers['new player']('  марічка  ', roomId, '');
+
+    expect(third.emit).toHaveBeenCalledWith('join error', 'error.nameTaken');
+    expect(third.emit).not.toHaveBeenCalledWith('joined', expect.anything());
+
+    // Different name in the same room succeeds
+    const fourth = makeSocket('s4');
+    registerPlayerHandlers(io, fourth.socket);
+    fourth.handlers['new player']('Олег', roomId, '');
+
+    expect(fourth.emit).toHaveBeenCalledWith('joined', expect.objectContaining({ playerId: 's4', roomId }));
+    expect(Object.keys(getRoom(roomId)?.state.players ?? {})).toEqual(['s1', 's4']);
+  });
+
+  it('allows the same nickname in a different room', () => {
+    const { io } = makeIo();
+    createdRooms.push('ROOM-A', 'ROOM-B');
+
+    const first = makeSocket('s1');
+    registerPlayerHandlers(io, first.socket);
+    first.handlers['new player']('Марічка', 'ROOM-A', '');
+
+    const second = makeSocket('s2');
+    registerPlayerHandlers(io, second.socket);
+    second.handlers['new player']('Марічка', 'ROOM-B', '');
+
+    expect(second.emit).toHaveBeenCalledWith('joined', expect.objectContaining({ playerId: 's2', roomId: 'ROOM-B' }));
+  });
+
+  it('allows a player to reconnect with their own token', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-RECONNECT';
+    createdRooms.push(roomId);
+
+    const first = makeSocket('s1');
+    registerPlayerHandlers(io, first.socket);
+    first.handlers['new player']('Марічка', roomId, '');
+
+    const joinedPayload = first.emit.mock.calls.find(([event]) => event === 'joined')?.[1] as { playerToken: string };
+    expect(joinedPayload.playerToken).toBeTruthy();
+
+    const reconnect = makeSocket('s2');
+    registerPlayerHandlers(io, reconnect.socket);
+    reconnect.handlers['new player']('Марічка', roomId, joinedPayload.playerToken);
+
+    expect(reconnect.emit).toHaveBeenCalledWith('joined', expect.objectContaining({
+      playerId: 's1',
+      playerToken: joinedPayload.playerToken,
+      roomId,
+    }));
+    expect(reconnect.emit).not.toHaveBeenCalledWith('join error', expect.anything());
+  });
+});
+
+describe('registerPlayerHandlers avatars', () => {
+  it('stores uploaded avatar, keeps it on reconnect when no new one is chosen, and replaces it when a new one is chosen', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-AVATAR-1';
+    createdRooms.push(roomId);
+
+    const first = makeSocket('s1');
+    registerPlayerHandlers(io, first.socket);
+    first.handlers['new player']('Марічка', roomId, '', SAMPLE_PNG);
+
+    const room = getRoom(roomId);
+    const firstAvatarUrl = room?.state.players.s1.avatar;
+    expect(firstAvatarUrl).toMatch(new RegExp(`^/avatars/${roomId}/`));
+    const firstAvatarId = firstAvatarUrl!.split('/').pop()!;
+    expect(getRoomAvatar(roomId, firstAvatarId)?.mime).toBe('image/png');
+
+    const joinedPayload = first.emit.mock.calls.find(([event]) => event === 'joined')?.[1] as { playerToken: string };
+
+    // Reconnect without selecting a new avatar -> keeps old avatar
+    const reconnectSame = makeSocket('s2');
+    registerPlayerHandlers(io, reconnectSame.socket);
+    reconnectSame.handlers['new player']('Марічка', roomId, joinedPayload.playerToken);
+
+    expect(room?.state.players.s1.avatar).toBe(firstAvatarUrl);
+    expect(getRoomAvatar(roomId, firstAvatarId)?.mime).toBe('image/png');
+
+    // Reconnect with a new avatar -> replaces old avatar and removes old bytes
+    const reconnectNew = makeSocket('s3');
+    registerPlayerHandlers(io, reconnectNew.socket);
+    reconnectNew.handlers['new player']('Марічка', roomId, joinedPayload.playerToken, SAMPLE_JPEG);
+
+    const newAvatarUrl = room?.state.players.s1.avatar;
+    expect(newAvatarUrl).toBeTruthy();
+    expect(newAvatarUrl).not.toBe(firstAvatarUrl);
+    expect(getRoomAvatar(roomId, firstAvatarId)).toBeUndefined();
+    const newAvatarId = newAvatarUrl!.split('/').pop()!;
+    expect(getRoomAvatar(roomId, newAvatarId)?.mime).toBe('image/jpeg');
+  });
+
+  it('auto-deletes room avatars when the room is deleted', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-AVATAR-DEL';
+    createdRooms.push(roomId);
+
+    const first = makeSocket('s1');
+    registerPlayerHandlers(io, first.socket);
+    first.handlers['new player']('Олег', roomId, '', SAMPLE_PNG);
+
+    const avatarUrl = getRoom(roomId)?.state.players.s1.avatar;
+    expect(avatarUrl).toBeTruthy();
+    const avatarId = avatarUrl!.split('/').pop()!;
+    expect(getRoomAvatar(roomId, avatarId)).toBeDefined();
+
+    deleteRoom(roomId);
+    expect(getRoom(roomId)).toBeUndefined();
+    expect(getRoomAvatar(roomId, avatarId)).toBeUndefined();
+  });
+
+  it('ignores invalid avatar payloads without rejecting join', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-AVATAR-BAD';
+    createdRooms.push(roomId);
+
+    const first = makeSocket('s1');
+    registerPlayerHandlers(io, first.socket);
+    first.handlers['new player']('Іван', roomId, '', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=');
+
+    expect(first.emit).toHaveBeenCalledWith('joined', expect.objectContaining({ playerId: 's1', roomId }));
+    expect(getRoom(roomId)?.state.players.s1.avatar).toBeUndefined();
+    expect(getRoom(roomId)?.avatars.size).toBe(0);
+  });
+});
+
+describe('lobby disconnect and spectator mode', () => {
+  it('frees the seat, color, token, and avatar when a player disconnects in the lobby before start', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-LOBBY-LEAVE';
+    createdRooms.push(roomId);
+
+    const first = makeSocket('s1');
+    registerPlayerHandlers(io, first.socket);
+    first.handlers['new player']('Марічка', roomId, '', SAMPLE_PNG);
+
+    const room = getRoom(roomId)!;
+    const avatarId = room.state.players.s1.avatar!.split('/').pop()!;
+    const colorsCountBefore = room.colors.length;
+    expect(room.state.boardState.players).toEqual(['s1']);
+
+    first.handlers.disconnect();
+
+    expect(room.state.players.s1).toBeUndefined();
+    expect(room.state.boardState.players).toEqual([]);
+    expect(room.tokens.size).toBe(0);
+    expect(room.colors.length).toBe(colorsCountBefore + 1);
+    expect(getRoomAvatar(roomId, avatarId)).toBeUndefined();
+
+    // Another player can now join with the same name
+    const second = makeSocket('s2');
+    registerPlayerHandlers(io, second.socket);
+    second.handlers['new player']('Марічка', roomId, '');
+    expect(second.emit).toHaveBeenCalledWith('joined', expect.objectContaining({
+      playerId: 's2', roomId, spectator: false,
+    }));
+  });
+
+  it('marks late joiners as explicit spectators and preserves their name in chat', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-SPECTATOR';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    registerPlayerHandlers(io, host.socket);
+    host.handlers['new player']('Олена', roomId, '');
+
+    const room = getRoom(roomId)!;
+    room.state.boardState.gameStarted = true;
+
+    const viewer = makeSocket('s2');
+    registerPlayerHandlers(io, viewer.socket);
+    registerChatHandlers(io, viewer.socket);
+    viewer.handlers['new player']('Богдан', roomId, '');
+
+    expect(viewer.emit).toHaveBeenCalledWith('joined', expect.objectContaining({
+      playerId: 's2', playerToken: '', roomId, spectator: true,
+    }));
+
+    viewer.handlers['send chat']('Привіт з трибун!');
+    const lastLog = room.state.boardState.logs[room.state.boardState.logs.length - 1];
+    expect(lastLog.key).toBe('log.chat');
+    expect(lastLog.params).toMatchObject({
+      name: 'Богдан',
+      spectator: 1,
+      message: 'Привіт з трибун!',
+    });
+  });
+
+  it('allows only the lobby host (first player) to start the game and kick players', () => {
+    const { io, roomEmit, socketsLeave } = makeIo();
+    const roomId = 'TEST-HOST';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    registerPlayerHandlers(io, host.socket);
+    registerTurnHandlers(io, host.socket);
+    host.handlers['new player']('Олена', roomId, '');
+
+    const guest = makeSocket('s2');
+    registerPlayerHandlers(io, guest.socket);
+    registerTurnHandlers(io, guest.socket);
+    guest.handlers['new player']('Богдан', roomId, '');
+
+    const room = getRoom(roomId)!;
+
+    // Guest cannot start or kick
+    guest.handlers['start game']('');
+    expect(guest.emit).toHaveBeenCalledWith('rejected', 'rejected.hostOnly');
+    expect(room.state.boardState.gameStarted).toBe(false);
+
+    guest.handlers['kick player']('s1');
+    expect(guest.emit).toHaveBeenCalledWith('rejected', 'rejected.hostOnly');
+    expect(room.state.players.s1).toBeDefined();
+
+    // Host kicks guest
+    host.handlers['kick player']('s2');
+    expect(room.state.players.s2).toBeUndefined();
+    expect(roomEmit).toHaveBeenCalledWith('join error', 'error.kicked');
+    expect(socketsLeave).toHaveBeenCalledWith(roomId);
+
+    // Host starts game
+    host.handlers['start game']('');
+    expect(room.state.boardState.gameStarted).toBe(true);
+  });
+
+  it('lets a seated player become a spectator in the lobby and hands host to the next player', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-BECOME-SPEC';
+    createdRooms.push(roomId);
+
+    const first = makeSocket('s1');
+    registerPlayerHandlers(io, first.socket);
+    first.handlers['new player']('Олена', roomId, '', SAMPLE_PNG);
+
+    const second = makeSocket('s2');
+    registerPlayerHandlers(io, second.socket);
+    second.handlers['new player']('Богдан', roomId, '');
+
+    const room = getRoom(roomId)!;
+    expect(room.state.boardState.players).toEqual(['s1', 's2']);
+
+    // Host switches to spectator -> seat freed, s2 becomes host
+    first.handlers['become spectator']();
+    expect(room.state.players.s1).toBeUndefined();
+    expect(room.state.boardState.players).toEqual(['s2']);
+    expect(first.emit).toHaveBeenCalledWith('joined', expect.objectContaining({
+      playerId: 's1', playerToken: '', roomId, spectator: true,
+    }));
+  });
+});

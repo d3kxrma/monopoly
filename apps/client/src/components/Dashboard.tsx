@@ -1,32 +1,26 @@
 import { useContext, useState, useEffect } from 'react';
 import './style/Dashboard.css';
+import './style/Modal.css';
 import MarketPlace from './MarketPlace';
 import stateContext from '../internal';
 import displayPositionsContext from '../displayPositionsContext';
 import PlayerList from './dashboard/PlayerList';
-import JailPanel from './dashboard/JailPanel';
 import BuyPrompt from './dashboard/BuyPrompt';
 import SellPrompts from './dashboard/SellPrompts';
 import IncomingOffers from './dashboard/IncomingOffers';
 import AuctionPanel from './dashboard/AuctionPanel';
+import CardReveal from './dashboard/CardReveal';
 import WinnerBanner from './dashboard/WinnerBanner';
 
 export default function Dashboard() {
-  const { state, playerId, socketFunctions } = useContext(stateContext);
-  const displayPositions = useContext(displayPositionsContext);
+  const { state, playerId } = useContext(stateContext);
+  const { moving } = useContext(displayPositionsContext);
 
   // The buy prompt is driven by authoritative server state, which updates the
   // instant the move resolves — but the token is still walking there. Hold the
-  // prompt until our token has actually reached its destination tile.
-  const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
-  const tokenArrived = !myPlayer
-    || (displayPositions[playerId as string] ?? myPlayer.currentTile) === myPlayer.currentTile;
-
-  // Every token has finished its stepped walk when each player's displayed tile
-  // matches the authoritative server tile.
-  const tokensSettled = Object.keys(state.players).every(
-    id => (displayPositions[id] ?? state.players[id].currentTile) === state.players[id].currentTile,
-  );
+  // prompt until our token has landed.
+  const tokenArrived = typeof playerId !== 'string' || !moving.includes(playerId);
+  const tokensSettled = moving.length === 0;
 
   // The server flips `currentPlayer` the instant a move resolves, but a token may
   // still be walking to its landing tile. Hold the "now playing" indicator on the
@@ -39,29 +33,15 @@ export default function Dashboard() {
   }, [tokensSettled, serverActiveId]);
 
   return (
-    <section className="center__dashboard--container">
-      <section className="center__dashboard">
-        <article className="center__dashboard--img" />
-
-        <PlayerList activePlayerId={activePlayerId} />
-
-        <section className="center__dashboard__block">
-          <JailPanel />
-          <BuyPrompt tokenArrived={tokenArrived} />
-          <SellPrompts />
-          <IncomingOffers />
-          <AuctionPanel />
-          <WinnerBanner />
-          {state.loaded && !state.boardState.gameStarted
-            ? (
-              <button className="button__start-game" type="button" onClick={() => socketFunctions.startGame()}>
-                Start game
-              </button>
-            )
-            : null}
-        </section>
-        <MarketPlace />
-      </section>
-    </section>
+    <>
+      <PlayerList activePlayerId={activePlayerId} />
+      <MarketPlace />
+      <BuyPrompt tokenArrived={tokenArrived} />
+      <SellPrompts />
+      <IncomingOffers />
+      <AuctionPanel />
+      <CardReveal tokensSettled={tokensSettled} />
+      <WinnerBanner />
+    </>
   );
 }

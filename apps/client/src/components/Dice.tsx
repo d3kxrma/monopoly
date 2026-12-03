@@ -5,6 +5,8 @@ import { useReducedMotion } from 'framer-motion';
 import './style/Dice.css';
 import stateContext from '../internal';
 import displayPositionsContext from '../displayPositionsContext';
+import { t } from '../i18n';
+import { FX } from '../effects/config';
 
 // Cube rotation (degrees) needed to bring a given face value to the front.
 const faceRotation: Record<number, { x: number; y: number }> = {
@@ -41,7 +43,7 @@ function DieCube({ value, spins, reduced }: DieCubeProps) {
   const extra = reduced ? 0 : spins * 360;
   const cubeStyle = {
     transform: `rotateX(${base.x + extra}deg) rotateY(${base.y + extra}deg)`,
-    transition: reduced ? 'none' : undefined,
+    transition: reduced ? 'none' : `transform ${FX.dice.tumbleMs}ms cubic-bezier(0.2, 0.85, 0.3, 1)`,
   };
   return (
     <div className="die">
@@ -64,14 +66,12 @@ function DieCube({ value, spins, reduced }: DieCubeProps) {
 
 export default function Dice() {
   const { state, socketFunctions, playerId } = useContext(stateContext);
-  const displayPositions = useContext(displayPositionsContext);
+  const { moving } = useContext(displayPositionsContext);
   const reduced = useReducedMotion() ?? false;
 
   // Hold off rolling until every token has finished its stepped walk, so the next
   // player can't start moving while the previous token is still travelling.
-  const tokensSettled = Object.keys(state.players).every(
-    id => (displayPositions[id] ?? state.players[id].currentTile) === state.players[id].currentTile,
-  );
+  const tokensSettled = moving.length === 0;
 
   // The server owns the dice now: rolling, movement and tile resolution all
   // happen server-side, so the client only asks to roll on its turn.
@@ -94,33 +94,40 @@ export default function Dice() {
     }
   }, [first, second]);
 
+  const currentName = state.players[state.boardState.currentPlayer.id]?.name ?? '';
+  // A double grants another roll; say so until that roll is made.
+  const again = state.turnInfo.doubles && !state.boardState.currentPlayer.hasMoved;
+  const turnText = isMyTurn
+    ? t(again ? 'turn.againYours' : 'turn.yours')
+    : t(again ? 'turn.againOther' : 'turn.other', { name: currentName });
+
   return (
     <>
       {state.loaded && playerId
         ? (
           <section className="dice">
-            <button
-              className="dice__button"
-              type="button"
-              disabled={!canRoll}
-              onClick={() => socketFunctions.rollDice()}
-            >
-              {' '}
-              Roll Dice
-            </button>
+            <p className={`dice__turn${isMyTurn && tokensSettled ? ' dice__turn--mine' : ''}`} aria-live="polite">
+              {tokensSettled ? turnText : t('turn.moving')}
+            </p>
             <div className="dice__cubes">
               <DieCube value={first} spins={spins} reduced={reduced} />
               <DieCube value={second} spins={spins + 1} reduced={reduced} />
             </div>
-            <h2 className="dice__result">
-              {'Result: '}
-              {first + second}
-              <br />
-              {first > 0 && first === second ? <span className="dice__result" role="img" aria-label="emoji">🤩DOUBLE🤩</span> : ''}
-            </h2>
+            <p className="dice__result">
+              {first > 0 ? `${t('dice.result')}: ${first + second}` : ''}
+              {first > 0 && first === second ? <span className="tag tag--turn">{t('dice.double')}</span> : null}
+            </p>
+            <button
+              className="btn btn--primary btn--big dice__button"
+              type="button"
+              disabled={!canRoll}
+              onClick={() => socketFunctions.rollDice()}
+            >
+              {t('dice.roll')}
+            </button>
           </section>
         )
-        : 'loading...'}
+        : t('loading')}
     </>
   );
 }

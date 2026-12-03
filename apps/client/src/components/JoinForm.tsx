@@ -1,54 +1,195 @@
-import { useState, type FormEvent } from 'react';
+import {
+  useEffect, useRef, useState, type ChangeEvent, type FormEvent,
+} from 'react';
 import './style/JoinForm.css';
+import Icon from './Icon';
+import LocaleSwitcher from './LocaleSwitcher';
+import { processAvatarFile } from '../avatar';
+import { t } from '../i18n';
+
+const groups = ['brown', 'lightblue', 'pink', 'orange', 'red', 'yellow', 'green', 'blue'];
+const apiBase = typeof __SOCKET_URL__ !== 'undefined' ? __SOCKET_URL__.replace(/\/$/, '') : '';
 
 interface JoinFormProps {
-  onJoin: (name: string, roomId: string) => void;
+  onJoin: (
+    name: string,
+    roomId: string,
+    password: string,
+    avatar?: string,
+    packName?: string,
+  ) => void;
+  error: string;
 }
 
-export default function JoinForm({ onJoin }: JoinFormProps) {
-  const [name, setName] = useState('');
-  const [roomId, setRoomId] = useState('');
+export default function JoinForm({ onJoin, error }: JoinFormProps) {
+  // Prefilled with the last game, so reopening the page is one click to rejoin.
+  const [name, setName] = useState(localStorage.getItem('playerName') ?? '');
+  const [roomId, setRoomId] = useState(localStorage.getItem('roomId') ?? '');
+  const [password, setPassword] = useState(sessionStorage.getItem('teamPassword') ?? '');
+  const [packs, setPacks] = useState<string[]>([]);
+  const [packsLoaded, setPacksLoaded] = useState(false);
+  const [packName, setPackName] = useState(localStorage.getItem('packName') ?? '');
+  const [avatar, setAvatar] = useState('');
+  const [avatarError, setAvatarError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${apiBase}/api/packs`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed to load packs'))))
+      .then((data: { packs?: unknown }) => {
+        if (cancelled) return;
+        const list = Array.isArray(data.packs)
+          ? data.packs.filter((item): item is string => typeof item === 'string')
+          : [];
+        setPacks(list);
+        setPackName((prev) => (prev && list.includes(prev) ? prev : (list[0] ?? '')));
+      })
+      .catch(() => {
+        if (!cancelled) setPacks([]);
+      })
+      .finally(() => {
+        if (!cancelled) setPacksLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError('');
+    try {
+      const dataUrl = await processAvatarFile(file);
+      setAvatar(dataUrl);
+    } catch (err) {
+      setAvatar('');
+      setAvatarError(t(err instanceof Error ? err.message : 'error.avatarInvalid'));
+    }
+  };
+
+  const handleAvatarRemove = () => {
+    setAvatar('');
+    setAvatarError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmedName = name.trim();
-    if (!trimmedName) return;
+    if (!trimmedName || !password) return;
     const room = roomId.trim().toUpperCase() || 'LOBBY';
-    onJoin(trimmedName, room);
+    onJoin(trimmedName, room, password, avatar || undefined, packName || undefined);
   };
+
+  const displayedError = avatarError || error;
 
   return (
     <section className="join">
       <form className="join__card" onSubmit={handleSubmit}>
-        <h1 className="join__title">Monopoly</h1>
-        <p className="join__subtitle">Join a room to play. Share the room code with friends to play together.</p>
+        <div className="join__groups" aria-hidden="true">
+          {groups.map(group => (
+            <span key={group} style={{ backgroundColor: `var(--group-${group})` }}><Icon name={group} /></span>
+          ))}
+        </div>
+        <div className="join__body">
+          <div className="join__head">
+            <h1 className="join__title">{t('join.title')}</h1>
+            <LocaleSwitcher />
+          </div>
+          <p className="join__subtitle">{t('join.subtitle')}</p>
 
-        <label className="join__label" htmlFor="join-name">Your name</label>
-        <input
-          id="join-name"
-          className="join__input"
-          type="text"
-          value={name}
-          maxLength={20}
-          placeholder="e.g. Marcin"
-          onChange={e => setName(e.target.value)}
-          autoFocus
-        />
+          <label className="join__label" htmlFor="join-password">{t('join.password')}</label>
+          <input
+            id="join-password"
+            className="field"
+            type="password"
+            value={password}
+            autoComplete="off"
+            onChange={e => setPassword(e.target.value)}
+            autoFocus
+          />
 
-        <label className="join__label" htmlFor="join-room">Room code</label>
-        <input
-          id="join-room"
-          className="join__input"
-          type="text"
-          value={roomId}
-          maxLength={20}
-          placeholder="e.g. GAME-1234 (blank joins LOBBY)"
-          onChange={e => setRoomId(e.target.value)}
-        />
+          <label className="join__label" htmlFor="join-name">{t('join.name')}</label>
+          <input
+            id="join-name"
+            className="field"
+            type="text"
+            value={name}
+            maxLength={20}
+            placeholder={t('join.namePlaceholder')}
+            onChange={e => setName(e.target.value)}
+          />
 
-        <button className="join__button" type="submit" disabled={!name.trim()}>
-          Join game
-        </button>
+          <label className="join__label" htmlFor="join-room">{t('join.room')}</label>
+          <input
+            id="join-room"
+            className="field"
+            type="text"
+            value={roomId}
+            maxLength={20}
+            placeholder={t('join.roomPlaceholder')}
+            onChange={e => setRoomId(e.target.value)}
+          />
+
+          <div className="join__pack-row">
+            <label className="join__label" htmlFor="join-pack">{t('join.pack')}</label>
+            <select
+              id="join-pack"
+              className="field join__pack-select"
+              value={packName}
+              disabled={!packsLoaded || packs.length === 0}
+              onChange={(e) => {
+                setPackName(e.target.value);
+                localStorage.setItem('packName', e.target.value);
+              }}
+            >
+              {!packsLoaded
+                ? <option value="">{t('join.packLoading')}</option>
+                : packs.length === 0
+                  ? <option value="">{t('join.packEmpty')}</option>
+                  : packs.map((pack) => (
+                    <option key={pack} value={pack}>{pack}</option>
+                  ))}
+            </select>
+          </div>
+
+          <label className="join__label" htmlFor="join-avatar">{t('join.avatar')}</label>
+          <div className="join__avatar">
+            <span className="join__avatar-preview" aria-hidden="true">
+              {avatar
+                ? <img src={avatar} alt="" />
+                : (name.trim().slice(0, 1).toUpperCase() || '?')}
+            </span>
+            <div className="join__avatar-actions">
+              <label className="btn join__avatar-btn" htmlFor="join-avatar">
+                {t(avatar ? 'join.avatarChange' : 'join.avatarChoose')}
+              </label>
+              <input
+                ref={fileInputRef}
+                id="join-avatar"
+                className="join__avatar-input"
+                type="file"
+                accept="image/*"
+                onChange={(e) => { void handleAvatarChange(e); }}
+              />
+              {avatar
+                ? (
+                  <button type="button" className="btn" onClick={handleAvatarRemove}>
+                    {t('join.avatarRemove')}
+                  </button>
+                )
+                : null}
+            </div>
+          </div>
+
+          {displayedError ? <p className="join__error" role="alert">{displayedError}</p> : null}
+
+          <button className="btn btn--primary btn--big" type="submit" disabled={!name.trim() || !password}>
+            {t('join.submit')}
+          </button>
+        </div>
       </form>
     </section>
   );

@@ -1,52 +1,43 @@
 import { useContext, type CSSProperties } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import './style/Board.css';
 import stateContext from '../internal';
-import displayPositionsContext from '../displayPositionsContext';
+import { useActivePack } from '../packStore';
 import BackOfCard from './BackOfCard';
 import cardFlipContext from '../cardFlipContext';
+import Disc from './Disc';
+import Icon from './Icon';
+import TileLogo, { TileName } from './TileLogo';
+import { tileCell, tileSide } from './boardLayout';
+import { formatMoney } from './dashboard/format';
+import { plural, t } from '../i18n';
 import type { BoardInitTile } from './BoardInitState';
 
 interface TileProps {
   initState: BoardInitTile;
   id: number;
-  position: string;
+  // Someone stands here / the player whose turn it is stands here.
+  occupied: boolean;
+  current: boolean;
 }
 
-// Renders the tokens of every player currently standing on this tile. Each token
-// carries a stable `layoutId`, so when a player moves the token glides from its
-// old tile to the new one (framer-motion shared-layout animation).
-function PlayerTokens({ tileId }: { tileId: number }) {
-  const { state } = useContext(stateContext);
-  const displayPositions = useContext(displayPositionsContext);
-  const reduced = useReducedMotion() ?? false;
-  return (
-    <div className="player__token--wrapper">
-      {Object.keys(state.players)
-        .filter(playerKey => (displayPositions[playerKey] ?? state.players[playerKey].currentTile)
-          === tileId)
-        .map(playerKey => (
-          <motion.div
-            key={playerKey}
-            layoutId={`token-${playerKey}`}
-            className="player__token"
-            style={{ backgroundColor: state.players[playerKey].color }}
-            transition={reduced
-              ? { duration: 0 }
-              : { type: 'tween', ease: 'linear', duration: 0.18 }}
-          >
-            <span className="player__token-initial">
-              {state.players[playerKey].name.slice(0, 1).toUpperCase()}
-            </span>
-          </motion.div>
-        ))}
-    </div>
-  );
-}
+// Default icons for generic non-property tile types; individual tiles can also
+// set `icon` in a pack's tiles.json.
+const defaultTypeIcons: Record<string, string> = {
+  start: 'start',
+  chest: 'chest',
+  expense: 'tax',
+  chance: 'chance',
+  jail: 'jail',
+  parking: 'parking',
+  gojail: 'gojail',
+};
 
-function Tile({ initState, id, position }: TileProps) {
+function Tile({
+  initState, id, occupied, current,
+}: TileProps) {
   const { state } = useContext(stateContext);
   const { cardsBack, dispatch } = useContext(cardFlipContext);
+  const { tiles } = useActivePack();
 
   const handleCardClick = () => {
     const cardsFlipped = cardsBack.map((card, index) => {
@@ -60,58 +51,69 @@ function Tile({ initState, id, position }: TileProps) {
   const isOwned = state.loaded
     && Object.prototype.hasOwnProperty.call(state.boardState.ownedProps, id);
   const owned = isOwned ? state.boardState.ownedProps[id] : undefined;
+  const owner = owned ? state.players[owned.id] : undefined;
+  const ownerName = owner?.name ?? '';
+  const isStreet = initState.color && initState.color !== 'railroad';
+  const tile = tiles[id];
+  const tileIcon = tile?.icon ?? (tile ? defaultTypeIcons[tile.tileType] : undefined);
+  const { row, column } = tileCell(id);
 
-  if (!cardsBack[id].clicked) {
-    return (
-      <article role="presentation" onClick={handleCardClick} className={`Tile tile${id} ${position}`} id={String(id)}>
+  return (
+    <>
+      <button
+        type="button"
+        data-tile={id}
+        onClick={handleCardClick}
+        className={`Tile tile--${tileSide(id)}${tile?.logo ? ' tile--logo' : ''}${owned ? ' tile--owned' : ''}${owned?.mortgaged ? ' tile--mortgaged' : ''}${occupied ? ' tile--occupied' : ''}${current ? ' tile--current' : ''}`}
+        style={{
+          gridRow: row,
+          gridColumn: column,
+          '--owner': owned ? `var(--player-${owned.color})` : undefined,
+        } as CSSProperties}
+      >
+        {isStreet
+          ? (
+            <span className="tile__strip" style={{ backgroundColor: `var(--group-${initState.color})` }}>
+              <Icon name={initState.color ?? ''} />
+              {owned && owned.houses > 0
+                ? (
+                  <span
+                    className="tile__buildings"
+                    title={owned.houses === 5 ? t('hotel') : plural(owned.houses, 'plural.house')}
+                  >
+                    {owned.houses === 5
+                      ? <span className="tile__building tile__building--hotel" />
+                      : Array.from({ length: owned.houses }).map((_unused, index) => (
+                        <span key={`house-${index}`} className="tile__building" />
+                      ))}
+                  </span>
+                )
+                : null}
+            </span>
+          )
+          : null}
+        <span className="tile__body">
+          <span className="tile__name">
+            <TileName id={id} />
+          </span>
+          <TileLogo id={id} />
+          {tileIcon ? <Icon name={tileIcon} /> : null}
+          {initState.price ? <span className="tile__price">{formatMoney(initState.price)}</span> : null}
+        </span>
         {owned
           ? (
-            <div
-              className="tile__owner-frame"
-              title="Owned property"
-              style={{ '--owner-color': owned.color } as CSSProperties}
-            />
+            <span className="tile__owner" title={t('tileInfo.owner', { name: ownerName })}>
+              {owned.mortgaged
+                ? <span className="tile__mortgaged" title={t('tileInfo.mortgaged')}>{t('tileInfo.mortgagedMark')}</span>
+                : null}
+              <Disc name={ownerName} color={owned.color} avatar={owner?.avatar} />
+            </span>
           )
           : null}
-        {owned && owned.mortgaged
-          ? <div className="tile__mortgaged" title="Mortgaged — collects no rent">M</div>
-          : null}
-        {owned && owned.houses > 0
-          ? (
-            <div
-              className="tile__buildings"
-              title={owned.houses === 5 ? 'Hotel' : `${owned.houses} house${owned.houses > 1 ? 's' : ''}`}
-            >
-              {owned.houses === 5
-                ? <span className="tile__building tile__building--hotel" />
-                : Array.from({ length: owned.houses }).map((_unused, index) => (
-                  <span key={`house-${index}`} className="tile__building" />
-                ))}
-            </div>
-          )
-          : null}
-        {initState.color && initState.color !== 'railroad'
-          ? (
-            <>
-              <div className="tile__color-box" style={{ backgroundColor: initState.color }} />
-              <div className="tile__wrapper">
-                <p className="tile__street-name">{initState.streetName}</p>
-                <PlayerTokens tileId={id} />
-                <p className="tile__price">{`$${initState.price}M`}</p>
-              </div>
-            </>
-          )
-          : (
-            <div className="tile__special--wrapper">
-              <p className="tile__special-name">{initState.streetName}</p>
-              <PlayerTokens tileId={id} />
-              <p className="tile__special--price">{initState.price ? `$${initState.price}M` : ''}</p>
-            </div>
-          )}
-      </article>
-    );
-  }
-  return <BackOfCard id={id} handleCardClick={handleCardClick} position={position} />;
+      </button>
+      {cardsBack[id].clicked ? <BackOfCard id={id} handleCardClick={handleCardClick} /> : null}
+    </>
+  );
 }
 
 export default Tile;

@@ -5,7 +5,7 @@ import {
   unmortgageProperty,
 } from '../game';
 import { getRoom } from '../rooms';
-import type { AppServer, AppSocket } from './types';
+import { reject, type AppServer, type AppSocket } from './types';
 
 export function registerBuildingHandlers(io: AppServer, socket: AppSocket): void {
   // Build a house/hotel on a monopolised property (owner only).
@@ -13,8 +13,8 @@ export function registerBuildingHandlers(io: AppServer, socket: AppSocket): void
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    if (state.boardState.winner) return;
-    buildHouse(state, socket.id, tileID);
+    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
+    reject(socket, buildHouse(state, socket.data.playerId, tileID, room.pack));
     io.to(room.id).emit('update', state);
   });
 
@@ -23,8 +23,8 @@ export function registerBuildingHandlers(io: AppServer, socket: AppSocket): void
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    if (state.boardState.winner) return;
-    sellHouse(state, socket.id, tileID);
+    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
+    reject(socket, sellHouse(state, socket.data.playerId, tileID, room.pack));
     io.to(room.id).emit('update', state);
   });
 
@@ -33,8 +33,8 @@ export function registerBuildingHandlers(io: AppServer, socket: AppSocket): void
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    if (state.boardState.winner) return;
-    mortgageProperty(state, socket.id, tileID);
+    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
+    reject(socket, mortgageProperty(state, socket.data.playerId, tileID, room.pack));
     io.to(room.id).emit('update', state);
   });
 
@@ -43,8 +43,8 @@ export function registerBuildingHandlers(io: AppServer, socket: AppSocket): void
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    if (state.boardState.winner) return;
-    unmortgageProperty(state, socket.id, tileID);
+    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
+    reject(socket, unmortgageProperty(state, socket.data.playerId, tileID, room.pack));
     io.to(room.id).emit('update', state);
   });
 }

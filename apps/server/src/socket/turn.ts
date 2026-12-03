@@ -1,23 +1,27 @@
-import { tileState } from '@monopoly/shared';
 import {
   sendToLog,
   nextTurn,
   rollDice,
-  movePlayer,
-  resolveTile,
+  handleRoll,
   handleJailRoll,
 } from '../game';
 import { getRoom } from '../rooms';
-import type { AppServer, AppSocket } from './types';
+import { reject, type AppServer, type AppSocket } from './types';
 
 export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
-  // Start the game.
+  // Start the game (host only: the first seated player in the lobby).
   socket.on('start game', () => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
+    // Only once, and only by a seated player: a restart would skip someone's turn.
+    if (state.boardState.gameStarted || !state.players[socket.data.playerId]) return;
+    if (state.boardState.players[0] !== socket.data.playerId) {
+      reject(socket, 'rejected.hostOnly');
+      return;
+    }
     state.boardState.gameStarted = true;
-    sendToLog(state, 'The Game has started!!! Good luck players!');
+    sendToLog(state, 'log.gameStarted');
     nextTurn(state);
     io.to(room.id).emit('update', state);
   });
@@ -28,28 +32,17 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    const { id } = socket;
+    const id = socket.data.playerId;
     const player = state.players[id];
     // Authority guards: game running, sender's turn, and not already rolled.
     if (!player) return;
-    if (!state.boardState.gameStarted) return;
-    if (state.boardState.currentPlayer.id !== id) return;
-    if (state.boardState.currentPlayer.hasMoved) return;
+    if (!state.boardState.gameStarted) { reject(socket, 'rejected.notStarted'); return; }
+    if (state.boardState.currentPlayer.id !== id) { reject(socket, 'rejected.notYourTurn'); return; }
+    if (state.boardState.currentPlayer.hasMoved) { reject(socket, 'rejected.alreadyRolled'); return; }
 
     const dice = rollDice();
-    const diceResult = dice.dice1 + dice.dice2;
-
-    if (player.isJail) {
-      handleJailRoll(state, id, dice);
-      io.to(room.id).emit('update', state);
-      return;
-    }
-
-    state.boardState.diceValue = dice;
-    state.boardState.currentPlayer.hasMoved = true;
-    sendToLog(state, `${player.name} rolled ${diceResult}!`);
-    movePlayer(state, id, diceResult);
-    resolveTile(state, id, diceResult);
+    if (player.isJail) handleJailRoll(state, id, dice, room.pack);
+    else handleRoll(state, id, dice, room.pack);
     io.to(room.id).emit('update', state);
   });
 
@@ -59,25 +52,25 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    const player = state.players[socket.id];
+    const player = state.players[socket.data.playerId];
     if (!player) return;
-    if (state.boardState.currentPlayer.id !== socket.id) return;
-    if (!state.turnInfo.canBuyProp) return;
+    if (state.boardState.currentPlayer.id !== socket.data.playerId) { reject(socket, 'rejected.notYourTurn'); return; }
+    if (!state.turnInfo.canBuyProp) { reject(socket, 'rejected.cantBuyHere'); return; }
     const { currentTile, name } = player;
-    const price = tileState[currentTile].price ?? 0;
+    const price = room.pack.tiles[currentTile].price ?? 0;
     if (player.accountBalance < price) {
-      sendToLog(state, `${name} can't afford ${tileState[currentTile].streetName}.`);
+      sendToLog(state, 'log.cantAfford', { name, tile: currentTile });
       io.to(room.id).emit('update', state);
       return;
     }
     player.accountBalance -= price;
     state.boardState.ownedProps[currentTile] = {
-      id: socket.id,
+      id: socket.data.playerId,
       color: player.color,
       houses: 0,
       mortgaged: false,
     };
-    sendToLog(state, `${name} bought a property!`);
+    sendToLog(state, 'log.bought', { name, tile: currentTile });
     nextTurn(state);
     io.to(room.id).emit('update', state);
   });

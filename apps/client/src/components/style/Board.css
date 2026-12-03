@@ -1,488 +1,537 @@
-.Board {
+/* ---- Page layout: the board, with players and log beside it ---- */
+
+.game {
   display: grid;
-  grid-template-columns: 1.5fr repeat(9, 1.5fr) 1.5fr;
-  grid-template-rows: 1.5fr repeat(9, 1.5fr) 1.5fr;
-  grid-gap: 0px;
-  /* Fill the viewport height, and fill the width too — but cap how wide the
-     board may get relative to its height so it never stretches into an ugly
-     ultra-wide rectangle. 180vh = at most a 1.8:1 ratio (normal 16:9/16:10
-     screens fill completely; only very wide windows get letterboxed).
-     Lower this number for a squarer board, raise it to allow more stretch. */
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: var(--space-3);
   height: 100vh;
-  width: min(100vw, 180vh);
-  background: rgb(191, 234, 163);
-  border: 2px solid black;
+  height: 100dvh;
+  padding: var(--space-3);
 }
 
-.Tile {
+.game__side {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  width: 100%;
-  height: 100%;
-  text-align: center;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+/* Corner tracks are 1.25fr; keep in sync with boardLayout.ts. */
+.Board {
   position: relative;
-}
-
-/* Ownership marker: a thin ring in the owner's colour plus a soft inner glow
-   that diffuses toward the tile centre, so ownership reads at a glance without a
-   harsh outline. Sits below the player tokens (z-index 2) so it never covers a
-   token. The colour comes in via the inline `--owner-color` custom property. */
-.tile__owner-frame {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  box-shadow:
-    inset 0 0 0 0.28vmin var(--owner-color),
-    inset 0 0 1.4vmin -0.15vmin var(--owner-color);
-}
-
-.Tile:hover {
-  cursor: pointer;
-}
-
-.tile0 {
-  grid-area: 11 / 11 / 12 / 12;
-  background-image: url('/icons/go.gif');
-  background-position: center -0.6vmin;
-  background-repeat: no-repeat;
-  background-size: 9vmin;
-}
-
-.tile1 {
-  grid-area: 11 / 10 / 12 / 11;
-  position: relative;
-}
-
-.tile2 {
-  grid-area: 11 / 9 / 12 / 10;
-  background-image: url('/icons/chest.gif');
-  background-position: center 1.5vmin;
-  background-repeat: no-repeat;
-  background-size: 7.25vmin;
-}
-
-.tile3 {
-  grid-area: 11 / 8 / 12 / 9;
-}
-
-.tile4 {
-  grid-area: 11 / 7 / 12 / 8;
-  background-image: url('/icons/tax.png');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 4vmin;
-}
-
-.tile5 {
-  grid-area: 11 / 6 / 12 / 7;
-  background-image: url('/icons/railroad.png');
-  background-position: center 2vmin;
-  background-repeat: no-repeat;
-  background-size: 5vmin;
-}
-
-.tile6 {
-  grid-area: 11 / 5 / 12 / 6;
-}
-
-.tile7 {
-  grid-area: 11 / 4 / 12 / 5;
-  background-image: url('/icons/chance.png');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 3.5vmin;
-}
-
-.tile8 {
-  grid-area: 11 / 3 / 12 / 4;
-}
-
-.tile9 {
-  grid-area: 11 / 2 / 12 / 3;
-}
-
-.tile10 {
-  grid-area: 11 / 1 / 12 / 2;
-  background-image: url('/icons/jail.png');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 5.25vmin;
-}
-
-.tile11 {
-  grid-area: 10 / 1 / 11 / 2;
-}
-
-.tile12 {
-  grid-area: 9 / 1 / 10 / 2;
-  background-image: url('/icons/electric.gif');
-  background-position: center 2vmin;
-  background-repeat: no-repeat;
-  background-size: 3.5vmin;
-}
-
-.tile13 {
-  grid-area: 8 / 1 / 9 / 2;
-}
-
-.tile14 {
-  grid-area: 7 / 1 / 8 / 2;
-}
-
-.tile15 {
-  grid-area: 6 / 1 / 7 / 2;
-  background-image: url('/icons/railroad.png');
-  background-position: center 2vmin;
-  background-repeat: no-repeat;
-  background-size: 5vmin;
-}
-
-.tile16 {
-  grid-area: 5 / 1 / 6 / 2;
-}
-
-.tile17 {
-  grid-area: 4 / 1 / 5 / 2;
-  background-image: url('/icons/chance.png');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 3.5vmin;
-}
-
-.tile18 {
-  grid-area: 3 / 1 / 4 / 2;
-}
-
-.tile19 {
-  grid-area: 2 / 1 / 3 / 2;
-}
-
-.tile20 {
-  grid-area: 1 / 1 / 2 / 2;
-}
-
-/* Free Parking icon, rendered as an emoji so it never depends on a remote
-   image (the old hotlinked graphic no longer loads). */
-.tile20::after {
-  content: '🚗';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 5vmin;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.tile21 {
-  grid-area: 1 / 2 / 2 / 3;
-}
-
-.tile22 {
-  grid-area: 1 / 3 / 2 / 4;
-  background-image: url('/icons/chance.png');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 3.5vmin;
-}
-
-.tile23 {
-  grid-area: 1 / 4 / 2 / 5;
-}
-
-.tile24 {
-  grid-area: 1 / 5 / 2 / 6;
-}
-
-.tile25 {
-  grid-area: 1 / 6 / 2 / 7;
-  background-image: url('/icons/railroad.png');
-  background-position: center 2vmin;
-  background-repeat: no-repeat;
-  background-size: 5vmin;
-}
-
-.tile26 {
-  grid-area: 1 / 7 / 2 / 8;
-}
-
-.tile27 {
-  grid-area: 1 / 8 / 2 / 9;
-}
-
-.tile28 {
-  grid-area: 1 / 9 / 2 / 10;
-  background-image: url('/icons/water.png');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 3.5vmin;
-}
-
-.tile29 {
-  grid-area: 1 / 10 / 2 / 11;
-}
-
-.tile30 {
-  grid-area: 1 / 11 / 2 / 12;
-  background-image: url('/icons/gotojail.gif');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 7vmin;
-}
-
-.tile31 {
-  grid-area: 2 / 11 / 3 / 12;
-}
-
-.tile32 {
-  grid-area: 3 / 11 / 4 / 12;
-}
-
-.tile33 {
-  grid-area: 4 / 11 / 5 / 12;
-  background-image: url('/icons/chest.gif');
-  background-position: center 1.5vmin;
-  background-repeat: no-repeat;
-  background-size: 7.25vmin;
-}
-
-.tile34 {
-  grid-area: 5 / 11 / 6 / 12;
-}
-
-.tile35 {
-  grid-area: 6 / 11 / 7 / 12;
-  background-image: url('/icons/railroad.png');
-  background-position: center 2vmin;
-  background-repeat: no-repeat;
-  background-size: 5vmin;
-}
-
-.tile36 {
-  grid-area: 7 / 11 / 8 / 12;
-  background-image: url('/icons/chance.png');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 3.5vmin;
-}
-
-.tile37 {
-  grid-area: 8 / 11 / 9 / 12;
-}
-
-.tile38 {
-  grid-area: 9 / 11 / 10 / 12;
-  background-image: url('/icons/tax.png');
-  background-position: center 2.5vmin;
-  background-repeat: no-repeat;
-  background-size: 4vmin;
-}
-
-.tile39 {
-  grid-area: 10 / 11 / 11 / 12;
+  display: grid;
+  grid-template-columns: 1.25fr repeat(9, minmax(0, 1fr)) 1.25fr;
+  grid-template-rows: 1.25fr repeat(9, minmax(0, 1fr)) 1.25fr;
+  min-width: 0;
+  min-height: 0;
 }
 
 .center {
   grid-area: 2 / 2 / 11 / 11;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-areas:
-  "dice log"
-  "dashboard dashboard";
-  width: 92%;
-  position: relative;
-  margin: 5vmin;
-  padding: 2vw 3vw 2vw 4vw;
-  background:rgba(255, 255, 255, 0.50);
-}
-
-.tile__start {
-  border-top: 1px solid black;
-  border-left: 1px solid black;
-}
-
-.tile__horizontal--top {
-  border-top: 1px solid black;
-  border-bottom: 1px solid black;
-  border-left: 1px solid black;
-}
-
-.tile__horizontal--top .tile__color-box {
-  order: 1;
-  height: 1.5vh;
-  border-top: 1px solid black;
-}
-
-.tile__vertical--right {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-  border-top: 1px solid black;
-  border-left: 1px solid black;
-}
-
-.tile__vertical--right .tile__color-box {
-  width: 1.5vh;
-  height: 100%;
-  margin-right: 1.5vh;
-  border-right: 1px solid black;
-}
-
-.tile__horizontal--bottom {
-  border-top: 1px solid black;
-  border-left: 1px solid black;
-}
-
-.tile__horizontal--bottom .tile__street-name {
-  margin-top: -6vh;
-  margin-bottom: 0.5vh;
-}
-
-.tile__horizontal--bottom .tile__color-box {
-  height: 1.5vh;
-  border-bottom: 1px solid black;
-}
-
-.tile__vertical--left {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
-  border-top: 1px solid black;
-  border-right: 1px solid black;
-}
-
-.tile__vertical--left .tile__color-box {
-  order: 1;
-  width: 1.5vh;
-  height: 100%;
-  border-bottom: 0;
-  margin-left: 1.5vh;
-  border-left: 1px solid black;
-}
-
-.tile__wrapper {
-  width: 100%;
-  text-align: center;
-}
-
-.tile__special--wrapper {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  width: 100%;
-  height: 100%;
-  text-align: center;
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+  /* Room for the token track along the inside of the tiles. */
+  padding: calc(var(--track-y, 0px) + var(--space-5)) calc(var(--track-x, 0px) + var(--space-5));
+  overflow: auto;
 }
 
-.tile__street-name {
-  margin-top: 2.5vh;
-  margin-bottom: 0.5vh;
-}
+/* ---- Tiles ---- */
 
-.tile__special-name {
-  margin-top: 0.4vmin;
-  font-weight: bold;
-}
-
-.tile__price {
-  font-weight: bold;
-}
-
-.tile__special--price {
-  margin-bottom: 0.4vmin;
-  font-weight: bold;
-}
-
-.player__token--wrapper {
+.Tile {
+  --strip: clamp(0.5rem, 2.2vmin, 1.1rem);
+  position: relative;
+  container-type: inline-size;
   display: flex;
-  position: absolute;
-  gap: 0.3vmin;
+  min-width: 0;
+  min-height: 0;
+  margin: 1px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface-1);
+  overflow: hidden;
+  transition: background var(--fast), border-color var(--fast);
+}
+
+.Tile:hover {
+  border-color: var(--text-dim);
+  background: var(--surface-2);
+}
+
+.Tile:focus-visible {
   z-index: 2;
 }
 
-/* Glossy game-piece disc showing the player's initial. */
-.player__token {
-  position: relative;
+/* The colour strip always faces the middle of the board. */
+.tile--bottom { flex-direction: column; }
+.tile--top { flex-direction: column-reverse; }
+.tile--left { flex-direction: row-reverse; }
+.tile--right { flex-direction: row; }
+.tile--corner { background: var(--surface-2); }
+.tile--corner .tile__body { justify-content: flex-start; padding-top: 0.4rem; }
+
+.tile__strip {
   display: flex;
+  flex: 0 0 var(--strip);
   align-items: center;
   justify-content: center;
-  width: 2.3vmin;
-  height: 2.3vmin;
-  border: 1px solid rgba(0, 0, 0, 0.55);
-  border-radius: 50%;
-  color: #fff;
-  overflow: hidden;
-  box-shadow:
-    0 0.3vmin 0.5vmin rgba(0, 0, 0, 0.45),
-    inset 0 0.35vmin 0.35vmin rgba(255, 255, 255, 0.55),
-    inset 0 -0.3vmin 0.3vmin rgba(0, 0, 0, 0.35);
+  gap: 0.2rem;
+  color: var(--ink);
 }
 
-.player__token::after {
-  content: '';
-  position: absolute;
-  top: 10%;
-  left: 16%;
-  width: 45%;
-  height: 32%;
-  background: rgba(255, 255, 255, 0.6);
-  border-radius: 50%;
-  filter: blur(0.15vmin);
-  pointer-events: none;
+.tile--left .tile__strip,
+.tile--right .tile__strip {
+  flex-direction: column;
 }
 
-.player__token-initial {
-  position: relative;
-  z-index: 1;
-  font-size: 1.25vmin;
-  font-weight: 700;
-  line-height: 1;
-  text-shadow: 0 0.1vmin 0.15vmin rgba(0, 0, 0, 0.7);
+.tile__strip .icon {
+  width: calc(var(--strip) * 0.68);
+  height: calc(var(--strip) * 0.68);
 }
 
-/* House / hotel markers and mortgage flag drawn on an owned tile's front. */
-.tile__buildings {
-  position: absolute;
-  top: 0.2vmin;
-  left: 0;
-  right: 0;
+.tile__body {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 0.2vmin;
-  z-index: 3;
-  pointer-events: none;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.1rem 0.2rem;
+  text-align: center;
 }
 
-.tile__building {
-  width: 0.8vmin;
-  height: 0.8vmin;
-  background: #2e7d32;
-  border: 0.1vmin solid #14401b;
-  border-radius: 0.1vmin;
+.tile__name {
+  max-width: 100%;
+  font-size: clamp(0.5rem, 12.5cqw, 1rem);
+  font-weight: 500;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
-.tile__building--hotel {
-  width: 1.6vmin;
-  background: #c62828;
-  border-color: #7a1414;
+.tile__price {
+  color: var(--text-dim);
+  font-size: clamp(0.5rem, 12cqw, 0.8125rem);
+  line-height: 1.1;
+}
+
+.tile__body .icon {
+  flex: 0 1 auto;
+  width: clamp(0.8rem, 24cqw, 1.6rem);
+  height: clamp(0.8rem, 24cqw, 1.6rem);
+  min-height: 0;
+  color: var(--accent);
+}
+
+.tile--left .tile__name,
+.tile--right .tile__name {
+  font-size: clamp(0.5rem, 11.5cqw, 0.8125rem);
+}
+
+/* Tiles with a logo: the name is one step smaller, so the plate fits. */
+.tile--logo .tile__name {
+  font-size: clamp(0.5rem, 11cqw, 0.875rem);
+}
+
+.tile--left.tile--logo .tile__name,
+.tile--right.tile--logo .tile__name {
+  font-size: clamp(0.5rem, 10cqw, 0.75rem);
+}
+
+/* Ownership: a ring in the owner's colour plus their initial. */
+.tile--owned {
+  border-color: var(--owner);
+  box-shadow: inset 0 0 0 1px var(--owner);
+}
+
+.tile__owner {
+  position: absolute;
+  right: 0.15rem;
+  bottom: 0.15rem;
+  display: flex;
+  gap: 0.1rem;
+}
+
+.tile--top .tile__owner {
+  bottom: calc(var(--strip) + 0.15rem);
+}
+
+.tile--left .tile__owner {
+  right: auto;
+  left: 0.15rem;
+}
+
+.tile__owner .disc,
+.tile__mortgaged {
+  width: clamp(0.7rem, 2.2vmin, 1.05rem);
+  height: clamp(0.7rem, 2.2vmin, 1.05rem);
+  border-width: 1px;
+  font-size: clamp(0.45rem, 1.4vmin, 0.65rem);
 }
 
 .tile__mortgaged {
-  position: absolute;
-  top: 0.3vmin;
-  right: 0.3vmin;
-  z-index: 3;
-  width: 1.6vmin;
-  height: 1.6vmin;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #b0b0b0;
-  color: #fff;
-  font-size: 1.1vmin;
+  border-radius: var(--radius-s);
+  background: var(--bad);
+  color: var(--ink);
   font-weight: 700;
-  border-radius: 0.2vmin;
+}
+
+.tile--mortgaged .tile__body,
+.tile--mortgaged .tile__strip {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.tile__buildings {
+  display: flex;
+  flex-direction: inherit;
+  gap: 0.1rem;
+}
+
+.tile--left .tile__buildings,
+.tile--right .tile__buildings {
+  flex-direction: column;
+}
+
+.tile__building {
+  width: calc(var(--strip) * 0.5);
+  height: calc(var(--strip) * 0.5);
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+.tile--bottom .tile__building--hotel,
+.tile--top .tile__building--hotel {
+  width: calc(var(--strip) * 1.5);
+}
+
+.tile--left .tile__building--hotel,
+.tile--right .tile__building--hotel {
+  height: calc(var(--strip) * 1.5);
+}
+
+/* Where players stand, and where the current one stands. */
+.tile--occupied {
+  background: var(--surface-3);
+}
+
+.tile--current {
+  z-index: 1;
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface-2));
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* ---- Player markers and tokens ---- */
+
+.disc {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: var(--disc);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: 800;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.disc--avatar {
+  border-color: var(--disc);
+}
+
+.disc__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.disc[data-color='black'] {
+  color: var(--text);
+}
+
+.disc[data-color='white'] {
+  border-color: var(--text-dim);
+}
+
+.tokens,
+.track {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
+}
+
+.tokens {
+  z-index: 10;
+}
+
+.track {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A slightly lighter, see-through ring with a black outline and a thin shine
+   along its inner edges, so it reads on the dark board without looking drawn. */
+.track__ring {
+  fill: rgb(255 255 255 / 7%);
+}
+
+.track__current {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.track__shine {
+  fill: none;
+  stroke: rgb(255 255 255 / 10%);
+  stroke-width: 1;
+}
+
+.track__edge {
+  fill: none;
+  stroke: #000;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.token {
+  position: absolute;
+  /* A flex box, so the disc fills it exactly and the rings below stay centred. */
+  display: flex;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  box-shadow: var(--shadow-2);
+  transform: translate(-50%, -50%);
+  /* Tokens sharing a tile make room for each other smoothly. */
+  transition: left var(--fast), top var(--fast), width var(--fast), height var(--fast);
+}
+
+/* A walking token is moved by its animation only. */
+.token--moving {
+  transition: none;
+}
+
+.token .disc {
+  width: 100%;
+  height: 100%;
+  border-width: 1.5px;
+  font-size: calc(var(--size) * 0.5);
+}
+
+.token--current {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--accent), var(--shadow-2);
+}
+
+/* ---- Small shared bits ---- */
+
+/* The trails canvas: inside the board, over the track but under the tokens. */
+.effects-under {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The effects canvas: over everything but toasts, never catching the mouse. */
+.effects {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+/* Site logos sit on a light plate: many of them are dark, and so is the theme. */
+.tile-logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0.125rem;
+  border-radius: var(--radius-s);
+  background: #fff;
+}
+
+.tile-logo img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.125rem;
+  object-fit: contain;
+}
+
+.tile-logo--big {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-m);
+}
+
+.tile-icon--big {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.tile-icon--big .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.live-mark {
+  display: inline-block;
+  margin-left: 0.25em;
+  padding: 0 0.3em;
+  border-radius: 0.2em;
+  background: var(--bad);
+  color: var(--ink);
+  font-size: 0.7em;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  vertical-align: 0.1em;
+}
+
+.icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  font-size: var(--text-l);
+}
+
+.icon-btn:hover {
+  background: rgb(0 0 0 / 20%);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.05rem var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag--bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* ---- Narrow laptops and landscape tablets ---- */
+
+@media (max-width: 1200px) {
+  .game {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+}
+
+/* ---- Portrait tablets and phones: board on top, panels below, page scrolls ---- */
+
+@media (max-width: 900px) {
+  .game {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .Board {
+    aspect-ratio: 1;
+  }
+
+  .game__side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .center {
+    padding: calc(var(--track-y, 0px) + var(--space-3)) calc(var(--track-x, 0px) + var(--space-3));
+    gap: var(--space-2);
+  }
+}
+
+/* ---- Phones: tiles are too small for names, so tap one to open its card ---- */
+
+@media (max-width: 600px) {
+  .game {
+    padding: var(--space-1);
+  }
+
+  .game__side {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .Board {
+    aspect-ratio: 1 / 1.3;
+  }
+
+  .Tile {
+    margin: 0.5px;
+  }
+
+  .tile__name,
+  .tile__price {
+    display: none;
+  }
+
+  .tile--corner .tile__body {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .tile__body .icon,
+  .tile__body .tile-logo {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+}
+
+/* ---- Short landscape phones: keep the board tall enough and let it scroll ---- */
+
+@media (max-height: 520px) and (min-width: 601px) {
+  .game {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .Board {
+    aspect-ratio: auto;
+    height: 36rem;
+  }
 }

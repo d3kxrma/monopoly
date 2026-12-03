@@ -1,8 +1,11 @@
 import { useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import stateContext from '../../internal';
+import TileLogo, { TileName } from '../TileLogo';
+import { plural, t } from '../../i18n';
 import { useModalMotion } from './useModalMotion';
 import { useIncomingOffers } from './useIncomingOffers';
+import { formatMoney } from './format';
 
 // Modal listing the pending buy offers on this player's properties, each with a
 // live countdown and accept/decline actions. Offer state lives in the
@@ -17,31 +20,35 @@ export default function IncomingOffers() {
       {state.loaded && offers.length !== 0
         ? (
           <motion.div key="offers-modal" className="modal__overlay" {...backdropMotion}>
-            <motion.div className="modal__card modal__card--offers" {...modalMotion}>
+            <motion.div className="modal__card" role="dialog" aria-label={t('offer.title')} {...modalMotion}>
               {offers.map(current => (
-                <section key={current.tileID} className="open-market__offer">
-                  <h3 className="open-market__offer__title">
-                    {`Offer from: ${current.buyerName}`}
-                  </h3>
-                  <h3 className="open-market__offer__title">
-                    {`To buy: ${current.tileName}`}
-                  </h3>
-                  <p>{`Expires in: ${current.timer} seconds`}</p>
-                  <p>{`The offer is for $${current.price}M.`}</p>
-                  <div className="open-market__offer__buttons">
+                <section key={current.tileID} className="offer">
+                  <h2 className="modal__title">{t('offer.from', { name: current.buyerName })}</h2>
+                  <dl className="modal__facts">
+                    <dt>{t('offer.tile')}</dt>
+                    <dd className="modal__tile">
+                      <TileLogo id={current.tileID} big />
+                      <TileName id={current.tileID} />
+                    </dd>
+                    <dt>{t('offer.price')}</dt>
+                    <dd>{formatMoney(current.price)}</dd>
+                    <dt>{t('timeLeftLabel')}</dt>
+                    <dd>{plural(current.timer, 'plural.second')}</dd>
+                  </dl>
+                  <div className="modal__actions">
                     <button
-                      className="open-market__sell-toast__button--yes"
+                      className="btn btn--primary"
                       onClick={() => acceptOffer(current)}
                       type="button"
                     >
-                      Accept
+                      {t('offer.accept')}
                     </button>
                     <button
-                      className="open-market__sell-toast__button--no"
+                      className="btn btn--danger"
                       onClick={() => declineOffer(current)}
                       type="button"
                     >
-                      Decline
+                      {t('offer.decline')}
                     </button>
                   </div>
                 </section>

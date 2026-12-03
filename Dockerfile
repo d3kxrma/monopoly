@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# ---- Build stage: install all workspace deps and build the client ----
+# ---- Build stage: install workspace deps, build client, stage prod server ----
 FROM node:24-alpine AS build
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -14,27 +14,29 @@ COPY apps/server/package.json apps/server/package.json
 COPY apps/client/package.json apps/client/package.json
 RUN pnpm install --frozen-lockfile
 
-# Copy the rest of the sources and build the client bundle.
+# Copy the rest of the sources, build the client, and extract prod-only server deps.
 COPY . .
-RUN pnpm --filter @monopoly/client build
+RUN pnpm --filter @monopoly/client build \
+ && pnpm --filter @monopoly/server --prod deploy --legacy /prod
 
-# ---- Runtime stage: server (via tsx) serving the built client ----
+# ---- Runtime stage: minimal production image (no pnpm/corepack, non-root) ----
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
-ENV PNPM_HOME=/pnpm
-ENV PATH=$PNPM_HOME:$PATH
-RUN corepack enable
+ENV CLIENT_DIST=/app/client/dist
+ENV PACKS_DIR=/app/packs
 WORKDIR /app
 
-# Bring over installed deps, the built client, server + shared sources.
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/package.json ./package.json
-COPY --from=build /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
-COPY --from=build /app/pnpm-lock.yaml ./pnpm-lock.yaml
-COPY --from=build /app/packages ./packages
-COPY --from=build /app/apps/server ./apps/server
-COPY --from=build /app/apps/client/package.json ./apps/client/package.json
-COPY --from=build /app/apps/client/dist ./apps/client/dist
+COPY --from=build --chown=node:node /prod ./server
+# @monopoly/shared resolves ../../../packs/default/*.json from inside server/node_modules/@monopoly/shared/src.
+COPY --from=build --chown=node:node /app/packs/default ./server/node_modules/packs/default
+COPY --from=build --chown=node:node /app/packs ./packs
+COPY --from=build --chown=node:node /app/apps/client/dist ./client/dist
+
+USER node
+WORKDIR /app/server
 
 EXPOSE 8080
-CMD ["pnpm", "--filter", "@monopoly/server", "start"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1
+
+CMD ["./node_modules/.bin/tsx", "src/index.ts"]

@@ -16,3 +16,6 @@ services:
         value: production
       - key: NODE_VERSION
         value: "24"
+      # Asked for in the dashboard when the Blueprint is created.
+      - key: TEAM_PASSWORD
+        sync: false

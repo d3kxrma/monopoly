@@ -1,12 +1,39 @@
-import type { GameState } from '@monopoly/shared';
+import { randomUUID } from 'crypto';
+import type { GameState, LoadedPack } from '@monopoly/shared';
+import { resolvePack } from './packs';
+
+// A private offer its owner hasn't answered yet, as the buyer really made it.
+export interface PendingOffer {
+  tileID: number;
+  buyerId: string;
+  ownerId: string;
+  price: number;
+  expiresAt: number;
+}
+
+export interface AvatarData {
+  buffer: Buffer;
+  mime: string;
+}
+
+const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const MAX_AVATAR_BYTES = 256 * 1024;
+const DATA_URL_RE = /^data:(image\/[a-z]+);base64,([A-Za-z0-9+/=]+)$/;
 
 // One independent game per room. `state` is mutated in place by the game logic
 // and socket handlers; `colors` is that room's pool of player colours (taken
-// with pop() on join, returned with push() on disconnect).
+// with pop() on join). `tokens` maps each secret player token to its player id;
+// `avatars` holds uploaded player photos for this room and is cleared when the
+// room is deleted. Both live outside `state` so raw bytes and secrets are never
+// broadcast, as do the pending `offers`.
 export interface Room {
   id: string;
   state: GameState;
+  pack: LoadedPack;
   colors: string[];
+  tokens: Map<string, string>;
+  avatars: Map<string, AvatarData>;
+  offers: PendingOffer[];
   // Interval handle for a running property auction's countdown, if any.
   auctionTimer?: ReturnType<typeof setInterval>;
 }
@@ -51,10 +78,18 @@ export const normalizeRoomId = (raw: unknown): string => {
   return value || 'LOBBY';
 };
 
-export const getOrCreateRoom = (id: string): Room => {
+export const getOrCreateRoom = (id: string, packName?: string): Room => {
   let room = rooms.get(id);
   if (!room) {
-    room = { id, state: freshState(), colors: freshColors() };
+    room = {
+      id,
+      state: freshState(),
+      pack: resolvePack(packName),
+      colors: freshColors(),
+      tokens: new Map(),
+      avatars: new Map(),
+      offers: [],
+    };
     rooms.set(id, room);
   }
   return room;
@@ -64,6 +99,39 @@ export const getRoom = (id: string | undefined): Room | undefined => (
   id ? rooms.get(id) : undefined
 );
 
+export const getRooms = (): Room[] => [...rooms.values()];
+
 export const deleteRoom = (id: string): void => {
+  const room = rooms.get(id);
+  if (!room) return;
+  room.avatars.clear();
   rooms.delete(id);
 };
+
+export const parseAvatarDataUrl = (raw: unknown): AvatarData | null => {
+  if (typeof raw !== 'string') return null;
+  const match = DATA_URL_RE.exec(raw);
+  if (!match) return null;
+  const [, mime, base64] = match;
+  if (!ALLOWED_AVATAR_MIMES.has(mime)) return null;
+  const buffer = Buffer.from(base64, 'base64');
+  if (buffer.length === 0 || buffer.length > MAX_AVATAR_BYTES) return null;
+  return { buffer, mime };
+};
+
+export const saveRoomAvatar = (room: Room, avatar: AvatarData): string => {
+  const avatarId = randomUUID();
+  room.avatars.set(avatarId, avatar);
+  return `/avatars/${room.id}/${avatarId}`;
+};
+
+export const deleteRoomAvatar = (room: Room, avatarUrl: string | undefined): void => {
+  if (!avatarUrl) return;
+  const prefix = `/avatars/${room.id}/`;
+  if (!avatarUrl.startsWith(prefix)) return;
+  room.avatars.delete(avatarUrl.slice(prefix.length));
+};
+
+export const getRoomAvatar = (roomId: string, avatarId: string): AvatarData | undefined => (
+  getRoom(roomId)?.avatars.get(avatarId)
+);

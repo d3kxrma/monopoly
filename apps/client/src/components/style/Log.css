@@ -1,52 +1,94 @@
-.center__room {
-position: absolute;
-left: 50%;
-display: flex;
-flex-direction: column;
-width: 50%;
-height: 35%;
-border-bottom: 1px dashed black;
-}
-
-.center__log {
-  flex: 1;
-  margin: 1vmin;
-  text-align: left;
-  line-height: 2vmin;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overflow-wrap: break-word;
-}
-
-.center__chat {
-  width: 100%;
-  margin: 1vmin;
-}
-
-.center__chat--form {
+.log {
   display: flex;
-  justify-content: center;
-  width: 95%;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 12rem;
 }
 
-.center__chat--input {
-  width: 90%;
-  height: 3vmin;
-  background: rgb(191, 234, 163, 0.25);
-  padding: 0vmin 1vmin;
-  border: 1px solid grey;
-  border-right: 0px;
-  border-radius: 0.5vmin 0vmin 0vmin 0.5vmin;
-  font-size: 1.25vmin;
+.log__list {
+  flex: 1;
+  min-height: 0;
+  padding-right: var(--space-1);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
-.center__chat--button {
-  align-self: center;
-  width: 10%;
-  font-size: 1.25vmin;
-  height: 3vmin;
-  border: 1px solid grey;
-  border-radius: 0vmin 0.5vmin 0.5vmin 0vmin;
-  background: rgb(191, 234, 163, 0.25);
-  color: black;
+.log__line {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0.2rem var(--space-2);
+  border-left: 2px solid transparent;
+  font-size: var(--text-s);
+  animation: log-new 4s ease-out;
+}
+
+/* Fresh lines glow for a moment. */
+@keyframes log-new {
+  0%, 40% {
+    border-left-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+}
+
+.log__time {
+  flex: none;
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.log__text {
+  min-width: 0;
+  color: var(--text-dim);
+}
+
+.log__line--chat {
+  margin: var(--space-1) 0;
+  padding: var(--space-2);
+  border-left-width: 0;
+  border-radius: var(--radius-m);
+  background: var(--surface-3);
+}
+
+.log__line--chat .log__text {
+  color: var(--text);
+}
+
+.log__line--chat .disc {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: var(--space-1);
+  border-width: 1px;
+  font-size: 0.6rem;
+  vertical-align: middle;
+}
+
+.log__line--major .log__text {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.log__form {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.log__form .field {
+  min-width: 0;
+}
+
+.log__form .btn {
+  flex: none;
+  padding: 0 var(--space-3);
+}
+
+@media (max-width: 900px) {
+  .log {
+    flex: none;
+    height: 20rem;
+  }
 }

@@ -1,8 +1,10 @@
 import { useContext, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import stateContext from '../../internal';
+import Icon from '../Icon';
+import TileLogo from '../TileLogo';
+import { t, tileName } from '../../i18n';
 import sellPromptContext from '../../sellPromptContext';
-import tileNames from '../BoardInitState';
 import { useModalMotion } from './useModalMotion';
 
 // The two owner-initiated sale dialogs, driven by sellPromptContext: put a
@@ -35,19 +37,17 @@ export default function SellPrompts() {
               {...backdropMotion}
             >
               <motion.article
-                className="modal__card open-market__sell-toast"
-                role="presentation"
+                className="modal__card"
+                role="dialog"
                 onClick={e => e.stopPropagation()}
+                aria-label={t('market.title')}
                 {...modalMotion}
               >
-                <h3 role="presentation" className="open-market__sell-toast__close" onClick={removeSellPropPrompt}>❌</h3>
-                <h3 className="open-market__sell-toast__title">
-                  Sell
-                  {' '}
-                  {tileNames[openSale.tileID].streetName}
-                  {' '}
-                  for:
-                </h3>
+                <button type="button" className="icon-btn modal__close" aria-label={t('close')} onClick={removeSellPropPrompt}><Icon name="close" /></button>
+                <h2 className="modal__title">
+                  <TileLogo id={openSale.tileID} big />
+                  {t('sell.title', { tile: tileName(openSale.tileID) })}
+                </h2>
                 <form
                   onSubmit={e => {
                     e.preventDefault();
@@ -57,19 +57,19 @@ export default function SellPrompts() {
                     setPriceInput(0);
                     setOpenSale(false);
                   }}
-                  className="open-market__sell-toast__form"
+                  className="modal__form"
                 >
-                  <label htmlFor="open-sale-price"> Input in millions. (e.g. 200 = $200M)</label>
-                  <div className="open-market__sell-toast__input--container">
+                  <label className="modal__hint" htmlFor="open-sale-price">{t('sell.hint')}</label>
+                  <div className="modal__actions">
                     <input
                       id="open-sale-price"
-                      className="open-market__sell-toast__input"
+                      className="field"
                       onChange={e => setPriceInput(parseInt(e.target.value, 10))}
                       type="number"
                       min="20"
                       autoFocus
                     />
-                    <button className="open-market__sell-toast__button" type="submit">Put on the open market</button>
+                    <button className="btn btn--primary" type="submit">{t('sell.submit')}</button>
                   </div>
                 </form>
               </motion.article>
@@ -88,19 +88,17 @@ export default function SellPrompts() {
               {...backdropMotion}
             >
               <motion.article
-                className="modal__card open-market__sell-toast"
-                role="presentation"
+                className="modal__card"
+                role="dialog"
                 onClick={e => e.stopPropagation()}
+                aria-label={t('sell.offerSubmit')}
                 {...modalMotion}
               >
-                <h3 role="presentation" className="open-market__sell-toast__close" onClick={removeSellPropPrompt}>❌</h3>
-                <h3 className="open-market__sell-toast__title">
-                  Make offer for
-                  {' '}
-                  {tileNames[privateSale.tileID].streetName}
-                  {' '}
-                  for:
-                </h3>
+                <button type="button" className="icon-btn modal__close" aria-label={t('close')} onClick={removeSellPropPrompt}><Icon name="close" /></button>
+                <h2 className="modal__title">
+                  <TileLogo id={privateSale.tileID} big />
+                  {t('sell.offerTitle', { tile: tileName(privateSale.tileID) })}
+                </h2>
                 <form
                   onSubmit={e => {
                     e.preventDefault();
@@ -108,19 +106,19 @@ export default function SellPrompts() {
                     setOffer(0);
                     setPrivateSale(false);
                   }}
-                  className="open-market__sell-toast__form"
+                  className="modal__form"
                 >
-                  <label htmlFor="private-offer-price">Input in millions. e.g. 200 = $200M</label>
-                  <div className="open-market__sell-toast__input--container">
+                  <label className="modal__hint" htmlFor="private-offer-price">{t('sell.hint')}</label>
+                  <div className="modal__actions">
                     <input
                       id="private-offer-price"
-                      className="open-market__sell-toast__input"
+                      className="field"
                       onChange={e => setOffer(parseInt(e.target.value, 10))}
                       type="number"
                       min="20"
                       autoFocus
                     />
-                    <button className="open-market__sell-toast__button" type="submit">Make offer</button>
+                    <button className="btn btn--primary" type="submit">{t('sell.offerSubmit')}</button>
                   </div>
                 </form>
               </motion.article>

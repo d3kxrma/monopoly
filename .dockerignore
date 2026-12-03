@@ -6,6 +6,11 @@ node_modules
 .gitignore
 *.log
 .storecode
+.env
+.env.*
 Dockerfile
 .dockerignore
+docker-compose.yml
+Caddyfile
 README.md
+docs

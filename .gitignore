@@ -69,6 +69,8 @@ typings/
 .yarn-integrity
 
 # dotenv environment variables file
+.env
+.env.local
 .env.test
 
 # parcel-bundler cache (https://parceljs.org/)
@@ -101,3 +103,11 @@ dist
 
 # TernJS port file
 .tern-port
+
+# OS files
+.DS_Store
+
+# Private card packs (only default pack is tracked)
+packs/*
+!packs/default/
+!packs/README.md

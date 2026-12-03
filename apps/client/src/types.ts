@@ -13,7 +13,7 @@ import type {
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export interface SocketFunctions {
-  newPlayer: (name: string, roomId: string) => void;
+  newPlayer: (name: string, roomId: string, playerToken: string, avatar?: string, packName?: string) => void;
   rollDice: () => void;
   buyProperty: () => void;
   sendChat: (message: string) => void;
@@ -23,6 +23,8 @@ export interface SocketFunctions {
   declineOffer: (offer: Offer) => void;
   makeSale: (item: string) => void;
   startGame: () => void;
+  kickPlayer: (targetId: string) => void;
+  becomeSpectator: () => void;
   removeSale: (item: string) => void;
   buildHouse: (tileID: number) => void;
   sellHouse: (tileID: number) => void;

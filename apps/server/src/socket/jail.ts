@@ -1,25 +1,26 @@
 import { sendToLog } from '../game';
 import { getRoom } from '../rooms';
-import type { AppServer, AppSocket } from './types';
+import { reject, type AppServer, type AppSocket } from './types';
 
 export function registerJailHandlers(io: AppServer, socket: AppSocket): void {
-  // Pay $50 bail to leave jail (current player, on their turn, while jailed).
+  // Pay the 50 ₴ bail to leave jail (current player, on their turn, while jailed).
   socket.on('pay bail', () => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    const player = state.players[socket.id];
-    if (!player || !player.isJail) return;
-    if (state.boardState.currentPlayer.id !== socket.id) return;
+    const player = state.players[socket.data.playerId];
+    if (!player) return;
+    if (!player.isJail) { reject(socket, 'rejected.notInJail'); return; }
+    if (state.boardState.currentPlayer.id !== socket.data.playerId) { reject(socket, 'rejected.notYourTurn'); return; }
     if (player.accountBalance < 50) {
-      sendToLog(state, `${player.name} can't afford the $50M bail.`);
+      sendToLog(state, 'log.cantAffordBail', { name: player.name });
       io.to(room.id).emit('update', state);
       return;
     }
     player.accountBalance -= 50;
     player.isJail = false;
     player.jailRounds = 0;
-    sendToLog(state, `${player.name} paid $50M bail and is free to move.`);
+    sendToLog(state, 'log.paidBail', { name: player.name });
     io.to(room.id).emit('update', state);
   });
 
@@ -28,14 +29,15 @@ export function registerJailHandlers(io: AppServer, socket: AppSocket): void {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    const player = state.players[socket.id];
-    if (!player || !player.isJail) return;
-    if (state.boardState.currentPlayer.id !== socket.id) return;
-    if (player.getOutOfJailCards < 1) return;
+    const player = state.players[socket.data.playerId];
+    if (!player) return;
+    if (!player.isJail) { reject(socket, 'rejected.notInJail'); return; }
+    if (state.boardState.currentPlayer.id !== socket.data.playerId) { reject(socket, 'rejected.notYourTurn'); return; }
+    if (player.getOutOfJailCards < 1) { reject(socket, 'rejected.noJailCard'); return; }
     player.getOutOfJailCards -= 1;
     player.isJail = false;
     player.jailRounds = 0;
-    sendToLog(state, `${player.name} used a Get Out Of Jail Free card.`);
+    sendToLog(state, 'log.usedJailCard', { name: player.name });
     io.to(room.id).emit('update', state);
   });
 }

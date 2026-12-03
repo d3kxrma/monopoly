@@ -1,5 +1,7 @@
 import { useContext } from 'react';
 import stateContext from '../../internal';
+import Icon from '../Icon';
+import { t } from '../../i18n';
 
 // Shown to the current player while they're in jail on their own turn: pay bail
 // or spend a Get Out Of Jail Free card (they can still roll for a double too).
@@ -15,25 +17,28 @@ export default function JailPanel() {
 
   return (
     <section className="jail-panel">
-      <h3 className="jail-panel__title">You're in jail!</h3>
-      <p className="jail-panel__hint">Roll a double to escape, or:</p>
+      <h3 className="jail-panel__title">
+        <Icon name="lock" />
+        {t('jail.title')}
+      </h3>
+      <p className="jail-panel__hint">{t('jail.hint')}</p>
       <div className="jail-panel__actions">
         <button
-          className="button__purchase--yes"
+          className="btn"
           type="button"
           disabled={myPlayer.accountBalance < 50}
           onClick={() => socketFunctions.payBail()}
         >
-          Pay $50M bail
+          {t('jail.payBail')}
         </button>
         {myPlayer.getOutOfJailCards > 0
           ? (
             <button
-              className="button__purchase--yes"
+              className="btn"
               type="button"
               onClick={() => socketFunctions.useJailCard()}
             >
-              {`Use jail card (${myPlayer.getOutOfJailCards})`}
+              {t('jail.useCard', { count: myPlayer.getOutOfJailCards })}
             </button>
           )
           : null}

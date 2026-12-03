@@ -21,3 +21,8 @@ export type AppSocket = Socket<
   InterServerEvents,
   SocketData
 >;
+
+// Tell the player why their action was refused (they alone get it).
+export const reject = (socket: AppSocket, reason: string | undefined): void => {
+  if (reason) socket.emit('rejected', reason);
+};

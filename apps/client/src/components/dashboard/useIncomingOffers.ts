@@ -1,5 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import type { OfferOnProp, OfferResult } from '@monopoly/shared';
+import { t, tileName } from '../../i18n';
+import { formatMoney } from './format';
 import stateContext from '../../internal';
 import { useToast } from '../Toast';
 
@@ -29,13 +31,13 @@ export function useIncomingOffers() {
     };
 
     const onDeclined = (info: OfferResult) => {
-      const { tileName, price, ownerName } = info;
-      toast.show(`${ownerName} declined your offer to buy ${tileName} for $${price}M`);
+      const { tileID, price, ownerName } = info;
+      toast.show(t('toast.offerDeclined', { name: ownerName, tile: tileName(tileID), price: formatMoney(price) }));
     };
 
     const onAccepted = (info: OfferResult) => {
-      const { tileName, price, ownerName } = info;
-      toast.show(`${ownerName} accepted your offer to buy ${tileName} for $${price}M`);
+      const { tileID, price, ownerName } = info;
+      toast.show(t('toast.offerAccepted', { name: ownerName, tile: tileName(tileID), price: formatMoney(price) }));
     };
 
     socket.on('offer on prop', onOffer);

@@ -1,89 +1,110 @@
 import { useContext } from 'react';
 import stateContext from '../../internal';
-import { formatMoney } from './format';
+import Disc from '../Disc';
+import Icon from '../Icon';
+import EffectsToggle from '../EffectsToggle';
+import LocaleSwitcher from '../LocaleSwitcher';
+import { formatTime, plural, t } from '../../i18n';
+import Balance from './Balance';
 
-// The "Players" panel: the active roster (with balances, jail/card badges and a
-// "Turn" marker) plus a "Bankrupt" list once players start dropping out.
+// The "Players" panel: the active roster (with balances, property counts, badges
+// and a turn marker) plus a "Bankrupt" list once players start dropping out.
 // `activePlayerId` is held by Dashboard so the turn marker only moves once every
 // token has finished walking, rather than the instant the server flips turns.
 export default function PlayerList({ activePlayerId }: { activePlayerId: string }) {
-  const { state } = useContext(stateContext);
+  const { state, playerId } = useContext(stateContext);
+  const ownedProps = Object.values(state.boardState.ownedProps);
 
   return (
-    <section className="center__dashboard__block center__dashboard__block--players">
-      <h3 className="center__dashboard__title">Players</h3>
+    <section className="panel players">
+      <div className="players__head">
+        <h2 className="panel__title">{t('players.title')}</h2>
+        <div className="players__controls">
+          <LocaleSwitcher />
+          <EffectsToggle />
+        </div>
+      </div>
 
       {state.loaded
         ? (
           <ul className="player-list">
             {Object.keys(state.players).map((player) => {
               const {
-                name, color, accountBalance, isJail, getOutOfJailCards,
+                name, color, avatar, accountBalance, isJail, getOutOfJailCards, disconnectedAt,
               } = state.players[player];
               const isCurrent = activePlayerId === player;
+              const propertyCount = ownedProps.filter(owned => owned.id === player).length;
               return (
                 <li
                   key={player}
-                  className={`player-card${isCurrent ? ' player-card--active' : ''}`}
-                  style={{ borderLeftColor: color }}
+                  className={`player-card${isCurrent ? ' player-card--active' : ''}${disconnectedAt ? ' player-card--offline' : ''}`}
                 >
-                  <span className="player-card__disc" style={{ backgroundColor: color }}>
-                    <span className="player-card__initial">{name.slice(0, 1).toUpperCase()}</span>
-                  </span>
+                  <Disc name={name} color={color} avatar={avatar} />
                   <div className="player-card__info">
                     <span className="player-card__name">
-                      {name}
+                      {player === playerId ? t('players.you', { name }) : name}
+                    </span>
+                    <span className="player-card__tags">
+                      {isCurrent
+                        ? <span className="tag tag--turn">{t(player === playerId ? 'turn.yours' : 'players.nowPlaying')}</span>
+                        : null}
+                      {disconnectedAt
+                        ? (
+                          <span
+                            className="tag tag--bad"
+                            title={t('players.offlineSince', { time: formatTime(disconnectedAt) })}
+                          >
+                            <Icon name="offline" />
+                            {t('players.offline')}
+                          </span>
+                        )
+                        : null}
                       {isJail
-                        ? <span className="player-card__tag" title="Currently in jail">🔒</span>
+                        ? (
+                          <span className="tag" title={t('players.inJail')}>
+                            <Icon name="lock" />
+                            {t('players.jail')}
+                          </span>
+                        )
                         : null}
                       {getOutOfJailCards > 0
                         ? (
                           <span
-                            className="player-card__tag"
-                            title={`Holds ${getOutOfJailCards} Get Out Of Jail Free card${getOutOfJailCards > 1 ? 's' : ''}`}
+                            className="tag"
+                            title={t('players.jailCards', { cards: plural(getOutOfJailCards, 'plural.card') })}
                           >
-                            {getOutOfJailCards > 1 ? `🔑×${getOutOfJailCards}` : '🔑'}
+                            <Icon name="key" />
+                            {getOutOfJailCards}
                           </span>
                         )
                         : null}
                     </span>
-                    <span className="player-card__balance">{formatMoney(accountBalance)}</span>
                   </div>
-                  {isCurrent
-                    ? (
-                      <span className="player-card__turn" title="Now playing">
-                        <span className="player-card__turn-dot" />
-                        Turn
-                      </span>
-                    )
-                    : null}
+                  <div className="player-card__money">
+                    <Balance value={accountBalance} />
+                    <span className="player-card__count">{plural(propertyCount, 'plural.property')}</span>
+                  </div>
                 </li>
               );
             })}
           </ul>
         )
-        : 'Loading...'}
+        : t('loading')}
 
       {state.loaded && Object.keys(state.boardState.finishedPlayers).length > 0
         ? (
           <>
-            <h3 className="center__dashboard__title center__dashboard__title--sub">Bankrupt</h3>
+            <h2 className="panel__title players__bankrupt">{t('players.bankruptTitle')}</h2>
             <ul className="player-list">
               {Object.keys(state.boardState.finishedPlayers).map((player) => {
-                const { name, color } = state.boardState.finishedPlayers[player];
+                const { name, color, avatar } = state.boardState.finishedPlayers[player];
                 return (
-                  <li
-                    key={player}
-                    className="player-card player-card--out"
-                    style={{ borderLeftColor: color }}
-                  >
-                    <span className="player-card__disc" style={{ backgroundColor: color }}>
-                      <span className="player-card__initial">{name.slice(0, 1).toUpperCase()}</span>
-                    </span>
+                  <li key={player} className="player-card player-card--out" data-finished={player}>
+                    <Disc name={name} color={color} avatar={avatar} />
                     <div className="player-card__info">
                       <span className="player-card__name">{name}</span>
-                      <span className="player-card__balance">Bankrupt</span>
                     </div>
+                    <span className="player-card__count">{t('players.bankrupt')}</span>
                   </li>
                 );
               })}

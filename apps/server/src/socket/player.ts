@@ -1,33 +1,97 @@
+import { randomUUID } from 'crypto';
+import { toPackData, type GameState } from '@monopoly/shared';
 import { sanitizeName, sendToLog } from '../game';
 import {
+  deleteRoomAvatar,
   getOrCreateRoom,
   getRoom,
-  deleteRoom,
   normalizeRoomId,
+  parseAvatarDataUrl,
+  saveRoomAvatar,
+  type Room,
 } from '../rooms';
-import type { AppServer, AppSocket } from './types';
-import { endAuction } from './auction';
+import { reject, type AppServer, type AppSocket } from './types';
+
+// Free a player's lobby seat (before game start): return colour, delete avatar and token.
+const removeLobbyPlayer = (room: Room, playerId: string): string | null => {
+  const player = room.state.players[playerId];
+  if (!player) return null;
+  if (player.color && player.color !== 'grey') room.colors.push(player.color);
+  deleteRoomAvatar(room, player.avatar);
+  room.tokens.forEach((seat, token) => {
+    if (seat === playerId) room.tokens.delete(token);
+  });
+  delete room.state.players[playerId];
+  room.state.boardState.players = Object.keys(room.state.players);
+  return player.name;
+};
+
+export const isNameTaken = (state: GameState, name: string): boolean => {
+  const lower = name.toLowerCase();
+  return (
+    Object.values(state.players).some((player) => player.name.toLowerCase() === lower)
+    || Object.values(state.boardState.finishedPlayers).some((player) => player.name.toLowerCase() === lower)
+  );
+};
 
 export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
   // A player joins a room. This is the only handler that runs before the socket
   // has a room; every other handler resolves the room from `socket.data.roomId`.
-  socket.on('new player', (rawName, rawRoomId) => {
-    const { id } = socket;
+  socket.on('new player', (rawName, rawRoomId, rawToken, rawAvatar, rawPackName) => {
+    // Ignore duplicate registrations from the same socket (e.g. a resend).
+    if (socket.data.roomId) return;
+
     const roomId = normalizeRoomId(rawRoomId);
+    const existingRoom = getRoom(roomId);
+    const seatId = existingRoom?.tokens.get(rawToken);
+    const newName = sanitizeName(rawName) || 'Гравець';
+
+    if (!seatId && existingRoom && isNameTaken(existingRoom.state, newName)) {
+      socket.emit('join error', 'error.nameTaken');
+      return;
+    }
+
     // `join` may return a promise; we don't need to await it before continuing.
     void socket.join(roomId);
     socket.data.roomId = roomId;
-    const room = getOrCreateRoom(roomId);
+    const requestedPack = typeof rawPackName === 'string' ? rawPackName.trim() : undefined;
+    const room = existingRoom ?? getOrCreateRoom(roomId, requestedPack);
     const { state } = room;
+    const pack = toPackData(room.pack);
+    const uploadedAvatar = parseAvatarDataUrl(rawAvatar);
 
-    // Ignore duplicate registrations from the same socket (e.g. a resend).
-    if (state.players[id]) {
+    // A token issued by this room gives its player their old seat back.
+    if (seatId) {
+      socket.data.playerId = seatId;
+      // Private emits are addressed to the player id, so listen on it too.
+      void socket.join(seatId);
+      // One seat, one connection: drop any older socket (e.g. another tab).
+      socket.to(seatId).disconnectSockets();
+      const player = state.players[seatId];
+      const finished = state.boardState.finishedPlayers[seatId];
+      const seat = player ?? finished;
+      socket.data.playerName = seat?.name ?? newName;
+      if (seat && uploadedAvatar) {
+        deleteRoomAvatar(room, seat.avatar);
+        seat.avatar = saveRoomAvatar(room, uploadedAvatar);
+      }
+      if (player?.disconnectedAt) {
+        delete player.disconnectedAt;
+        sendToLog(state, 'log.backOnline', { name: player.name });
+      }
+      socket.emit('joined', {
+        playerId: seatId, playerToken: rawToken, roomId, spectator: false, pack,
+      });
       io.to(roomId).emit('update', state);
       return;
     }
 
-    const newName = sanitizeName(rawName) || 'Player';
-    if (!state.boardState.gameStarted) {
+    const { id } = socket;
+    socket.data.playerName = newName;
+    let playerToken = '';
+    const spectator = state.boardState.gameStarted;
+    if (!spectator) {
+      const avatar = uploadedAvatar ? saveRoomAvatar(room, uploadedAvatar) : undefined;
       state.players[id] = {
         name: newName,
         currentTile: 0,
@@ -36,67 +100,82 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
         isJail: false,
         jailRounds: 0,
         getOutOfJailCards: 0,
+        ...(avatar ? { avatar } : {}),
       };
-      sendToLog(state, `${newName} joined the game as ${state.players[id].color}`);
+      playerToken = randomUUID();
+      room.tokens.set(playerToken, id);
+      sendToLog(state, 'log.joined', { name: newName, color: state.players[id].color });
       state.boardState.players = Object.keys(state.players);
     } else {
-      sendToLog(state, `${newName}, game has already started, you are not able to join!`);
+      sendToLog(state, 'log.alreadyStarted', { name: newName });
     }
+    socket.emit('joined', {
+      playerId: id, playerToken, roomId, spectator, pack,
+    });
     io.to(roomId).emit('update', state);
   });
 
-  // A player disconnects.
-  socket.on('disconnect', () => {
+  // Host kicks a player from the lobby before the game starts.
+  socket.on('kick player', (targetId) => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    if (state.players[socket.id]) {
-      const playerName = state.players[socket.id].name;
-      room.colors.push(state.players[socket.id].color);
-      sendToLog(state, `${playerName} left the game.`);
-      delete state.players[socket.id];
-      for (let i = 0; i < 40; i++) {
-        if (state.boardState.ownedProps[i] && state.boardState.ownedProps[i].id === socket.id) {
-          delete state.boardState.ownedProps[i];
-        }
-        if (state.boardState.openMarket[i] && state.boardState.openMarket[i].seller === socket.id) {
-          delete state.boardState.openMarket[i];
-        }
-      }
+    if (state.boardState.gameStarted) return;
+    if (state.boardState.players[0] !== socket.data.playerId) {
+      reject(socket, 'rejected.hostOnly');
+      return;
     }
-    if (state.boardState.finishedPlayers[socket.id]) {
-      room.colors.push(state.boardState.finishedPlayers[socket.id].color);
-      delete state.boardState.finishedPlayers[socket.id];
-    }
-    state.boardState.players = Object.keys(state.players);
+    if (typeof targetId !== 'string' || targetId === socket.data.playerId) return;
+    const kickedName = removeLobbyPlayer(room, targetId);
+    if (!kickedName) return;
+    io.to(targetId).emit('join error', 'error.kicked');
+    io.in(targetId).socketsLeave(room.id);
+    sendToLog(state, 'log.kicked', { name: kickedName });
+    io.to(room.id).emit('update', state);
+  });
 
-    // Drop the room entirely once no players remain.
-    if (state.boardState.players.length === 0) {
-      if (room.auctionTimer) clearInterval(room.auctionTimer);
-      deleteRoom(room.id);
+  // A seated player switches to spectator mode before the game starts.
+  socket.on('become spectator', () => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    if (state.boardState.gameStarted) return;
+    const { playerId } = socket.data;
+    const name = removeLobbyPlayer(room, playerId);
+    if (!name) return;
+    socket.data.playerId = socket.id;
+    socket.data.playerName = name;
+    sendToLog(state, 'log.becameSpectator', { name });
+    socket.emit('joined', {
+      playerId: socket.id, playerToken: '', roomId: room.id, spectator: true, pack: toPackData(room.pack),
+    });
+    io.to(room.id).emit('update', state);
+  });
+
+  // A player disconnects: in the lobby free their seat right away so offline
+  // tabs don't block the room; once the game has started, keep their seat and
+  // mark them offline so they can reconnect.
+  socket.on('disconnect', () => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { playerId } = socket.data;
+    const player = room.state.players[playerId];
+    // Spectators and bankrupt players have no seat to mark.
+    if (!player) return;
+    // Another socket has already taken this seat over.
+    if (io.sockets.adapter.rooms.has(playerId)) return;
+
+    if (!room.state.boardState.gameStarted) {
+      const leftName = removeLobbyPlayer(room, playerId);
+      if (leftName) {
+        sendToLog(room.state, 'log.leftLobby', { name: leftName });
+        io.to(room.id).emit('update', room.state);
+      }
       return;
     }
 
-    // Remove the departed player from any running auction; end it if it collapses.
-    const { auction } = state.boardState;
-    if (auction) {
-      auction.active = auction.active.filter((activeId) => activeId !== socket.id);
-      auction.passed = auction.passed.filter((passedId) => passedId !== socket.id);
-      if (auction.highestBidder === socket.id) {
-        // The leader left: drop their bid and re-open the floor.
-        auction.highestBidder = null;
-        auction.highestBidderName = null;
-        auction.highestBid = 0;
-        auction.passed = [];
-      }
-      const stillToAct = auction.active.filter(
-        (id) => id !== auction.highestBidder && !auction.passed.includes(id),
-      );
-      if (auction.active.length <= 1 || stillToAct.length === 0) {
-        endAuction(io, room);
-        return;
-      }
-    }
-    io.to(room.id).emit('update', state);
+    player.disconnectedAt = Date.now();
+    sendToLog(room.state, 'log.wentOffline', { name: player.name });
+    io.to(room.id).emit('update', room.state);
   });
 }
