@@ -227,6 +227,23 @@ describe('buildHouse', () => {
     expect(state.boardState.ownedProps[1].houses).toBe(5);
     expect(state.players.p1.accountBalance).toBe(40);
   });
+
+  it('rejects building houses outside the player\'s own turn, while still allowing selling houses off-turn', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { accountBalance: 1000 });
+    addPlayer(state, 'p2', { accountBalance: 1000 });
+    BROWN.forEach((t) => own(state, t, 'p2', { houses: 1 }));
+    state.boardState.currentPlayer.id = 'p1';
+
+    expect(buildHouse(state, 'p2', 1)).toBe('rejected.notYourTurn');
+    expect(state.boardState.ownedProps[1].houses).toBe(1);
+    expect(state.players.p2.accountBalance).toBe(1000);
+
+    // Selling a house off-turn remains allowed (e.g. to raise funds for debt).
+    expect(sellHouse(state, 'p2', 1)).toBeUndefined();
+    expect(state.boardState.ownedProps[1].houses).toBe(0);
+    expect(state.players.p2.accountBalance).toBe(1025);
+  });
 });
 
 describe('sellHouse', () => {

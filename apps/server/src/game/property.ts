@@ -139,6 +139,8 @@ export const buildHouse = (
   tileID: number,
   pack: LoadedPack = defaultPack,
 ): string | undefined => {
+  if (!state.boardState.gameStarted) return 'rejected.notStarted';
+  if (state.boardState.currentPlayer.id !== playerId) return 'rejected.notYourTurn';
   const owned = state.boardState.ownedProps[tileID];
   const tile = pack.tiles[tileID];
   const player = state.players[playerId];

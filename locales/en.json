@@ -179,6 +179,7 @@
     "back.sell": "Sell",
     "back.sellTitle": "List on open market",
     "back.canBuild": "Build a house ({price})",
+    "back.onlyOnYourTurn": "You can only build houses during your own turn",
     "back.needGroup": "Collect the full colour group to build",
     "back.unmortgageFirst": "Unmortgage the group first",
     "back.hasHotel": "A hotel is already built here",

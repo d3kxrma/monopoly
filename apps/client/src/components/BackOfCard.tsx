@@ -18,6 +18,12 @@ interface BackOfCardProps {
   handleCardClick: () => void;
 }
 
+export const isBuildAllowedForTurn = (
+  gameStarted: boolean,
+  currentPlayerId: string,
+  playerId: string | false,
+): boolean => gameStarted && typeof playerId === 'string' && currentPlayerId === playerId;
+
 const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
   const { cardsBack } = useContext(cardFlipContext);
   const backOfCard = cardsBack[id];
@@ -48,7 +54,12 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
   const unmortgageCost = costToUnmortgage(tile?.price ?? 0);
 
   const groupHasHouses = !!group && group.some(t => (state.boardState.ownedProps[t]?.houses ?? 0) > 0);
-  const canBuild = isStreet && ownsGroup && !groupHasMortgage && !isMortgaged
+  const isMyTurn = isBuildAllowedForTurn(
+    state.boardState.gameStarted,
+    state.boardState.currentPlayer.id,
+    playerId,
+  );
+  const canBuild = isMyTurn && isStreet && ownsGroup && !groupHasMortgage && !isMortgaged
     && houses < 5 && houses === minGroupHouses && myBalance >= houseCost;
   const canSellHouse = isStreet && houses > 0 && houses === maxGroupHouses;
   const canMortgage = !isMortgaged && houses === 0 && !groupHasHouses;
@@ -56,6 +67,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
 
   const buildTitle = (() => {
     if (canBuild) return t('back.canBuild', { price: formatMoney(houseCost) });
+    if (!isMyTurn) return t('back.onlyOnYourTurn');
     if (!ownsGroup) return t('back.needGroup');
     if (groupHasMortgage || isMortgaged) return t('back.unmortgageFirst');
     if (houses >= 5) return t('back.hasHotel');
