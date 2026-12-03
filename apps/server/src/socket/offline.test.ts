@@ -1,7 +1,7 @@
 import {
   describe, it, expect, vi, afterEach,
 } from 'vitest';
-import { deleteRoom, getOrCreateRoom } from '../rooms';
+import { deleteRoom, getOrCreateRoom, getRoom } from '../rooms';
 import { checkOfflineRooms } from './offline';
 import type { AppServer } from './types';
 
@@ -136,5 +136,32 @@ describe('checkOfflineRooms', () => {
     expect(Object.keys(room.state.players)).toEqual(['p1', 'p2', 'p3']);
     expect(room.state.boardState.currentPlayer.id).toBe('p1');
     expect(roomEmit).not.toHaveBeenCalled();
+  });
+
+  it('deletes a finished room immediately during sweep when no sockets remain', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-FINISHED-EMPTY';
+    const room = setupRoom(roomId);
+    room.state.boardState.winner = { name: 'Марічка', color: 'red' };
+    room.auctionTimer = setInterval(() => {}, 10_000);
+
+    checkOfflineRooms(io);
+
+    expect(getRoom(roomId)).toBeUndefined();
+    expect(room.auctionTimer).toBeUndefined();
+  });
+
+  it('keeps an unfinished room alive when all players are offline for less than 60 minutes', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-UNFINISHED-WAIT';
+    const room = setupRoom(roomId);
+    const tenMinAgo = Date.now() - 10 * 60 * 1000;
+    room.state.players.p1.disconnectedAt = tenMinAgo;
+    room.state.players.p2.disconnectedAt = tenMinAgo;
+    room.state.players.p3.disconnectedAt = tenMinAgo;
+
+    checkOfflineRooms(io);
+
+    expect(getRoom(roomId)).toBeDefined();
   });
 });

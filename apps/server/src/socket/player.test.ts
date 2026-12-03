@@ -367,3 +367,73 @@ describe('lobby disconnect and spectator mode', () => {
     }));
   });
 });
+
+describe('finished room automatic cleanup on disconnect', () => {
+  it('deletes a finished room immediately when the last player disconnects', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-FIN-LAST';
+    createdRooms.push(roomId);
+
+    const p1 = makeSocket('s1');
+    registerPlayerHandlers(io, p1.socket);
+    p1.handlers['new player']('Олена', roomId, '');
+
+    const room = getRoom(roomId)!;
+    room.state.boardState.gameStarted = true;
+    room.state.boardState.winner = { name: 'Олена', color: 'red' };
+    room.auctionTimer = setInterval(() => {}, 10_000);
+
+    // Adapter has no remaining sockets in roomId after s1 disconnects.
+    p1.handlers.disconnect();
+
+    expect(getRoom(roomId)).toBeUndefined();
+    expect(room.auctionTimer).toBeUndefined();
+  });
+
+  it('keeps a finished room alive while a spectator is still connected, then deletes it when the spectator leaves', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-FIN-SPEC';
+    createdRooms.push(roomId);
+
+    const p1 = makeSocket('s1');
+    registerPlayerHandlers(io, p1.socket);
+    p1.handlers['new player']('Олена', roomId, '');
+
+    const room = getRoom(roomId)!;
+    room.state.boardState.gameStarted = true;
+
+    const spec = makeSocket('spec1');
+    registerPlayerHandlers(io, spec.socket);
+    spec.handlers['new player']('Глядач', roomId, '');
+
+    room.state.boardState.winner = { name: 'Олена', color: 'red' };
+
+    // Player disconnects while spectator is still in the room -> room stays alive.
+    io.sockets.adapter.rooms.set(roomId, new Set(['spec1']));
+    p1.handlers.disconnect();
+    expect(getRoom(roomId)).toBeDefined();
+
+    // Last spectator disconnects -> room is now empty and deleted immediately.
+    io.sockets.adapter.rooms.delete(roomId);
+    spec.handlers.disconnect();
+    expect(getRoom(roomId)).toBeUndefined();
+  });
+
+  it('does not delete an unfinished game immediately when all players disconnect', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-UNFIN-DISC';
+    createdRooms.push(roomId);
+
+    const p1 = makeSocket('s1');
+    registerPlayerHandlers(io, p1.socket);
+    p1.handlers['new player']('Олена', roomId, '');
+
+    const room = getRoom(roomId)!;
+    room.state.boardState.gameStarted = true;
+
+    p1.handlers.disconnect();
+
+    expect(getRoom(roomId)).toBeDefined();
+    expect(room.state.players.s1.disconnectedAt).toBeTypeOf('number');
+  });
+});

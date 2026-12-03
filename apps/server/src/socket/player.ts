@@ -11,6 +11,7 @@ import {
   saveRoomAvatar,
   type Room,
 } from '../rooms';
+import { deleteFinishedRoomIfEmpty } from './offline';
 import { reject, type AppServer, type AppSocket } from './types';
 
 // Free a player's lobby seat (before game start): return colour, delete avatar and token.
@@ -162,6 +163,8 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
   socket.on('disconnect', () => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
+    // Once the game has ended and the last socket leaves, drop the room immediately.
+    if (deleteFinishedRoomIfEmpty(io, room)) return;
     const { playerId } = socket.data;
     const player = room.state.players[playerId];
     // Spectators and bankrupt players have no seat to mark.

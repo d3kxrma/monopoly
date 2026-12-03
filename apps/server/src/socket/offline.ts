@@ -5,7 +5,7 @@ import {
   nextTurn,
   sendToLog,
 } from '../game';
-import { deleteRoom, getRooms } from '../rooms';
+import { deleteRoom, getRooms, type Room } from '../rooms';
 import { drainAuctionQueue } from './auction';
 import type { AppServer } from './types';
 
@@ -23,18 +23,39 @@ const isOfflineFor = (player: Player, minutes: number): boolean => (
   && Date.now() - player.disconnectedAt > minutes * 60 * 1000
 );
 
+export const isRoomEmpty = (io: AppServer, roomId: string): boolean => (
+  (io.sockets.adapter.rooms.get(roomId)?.size ?? 0) === 0
+);
+
+// Immediately delete a finished room once no players or spectators remain connected.
+export const deleteFinishedRoomIfEmpty = (io: AppServer, room: Room): boolean => {
+  if (room.state.boardState.winner === null) return false;
+  if (!isRoomEmpty(io, room.id)) return false;
+  if (room.auctionTimer) {
+    clearInterval(room.auctionTimer);
+    room.auctionTimer = undefined;
+  }
+  deleteRoom(room.id);
+  return true;
+};
+
 export function checkOfflineRooms(io: AppServer): void {
   getRooms().forEach((room) => {
     const { state } = room;
     const { boardState } = state;
     const players = Object.values(state.players);
 
+    if (deleteFinishedRoomIfEmpty(io, room)) return;
+
     // Bankrupt players and spectators still connected keep the room alive.
     if (
-      !io.sockets.adapter.rooms.has(room.id)
+      isRoomEmpty(io, room.id)
       && players.every((player) => isOfflineFor(player, DELETE_ROOM_AFTER_MINUTES))
     ) {
-      if (room.auctionTimer) clearInterval(room.auctionTimer);
+      if (room.auctionTimer) {
+        clearInterval(room.auctionTimer);
+        room.auctionTimer = undefined;
+      }
       deleteRoom(room.id);
       return;
     }
