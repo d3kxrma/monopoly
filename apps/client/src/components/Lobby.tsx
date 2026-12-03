@@ -2,6 +2,8 @@ import { useContext, useState } from 'react';
 import { plural, t } from '../i18n';
 import stateContext from '../internal';
 import { useActivePack } from '../packStore';
+import { buildRoomInviteUrl } from '../roomLink';
+import { useToast } from './Toast';
 import Disc from './Disc';
 import Icon from './Icon';
 import SoundControls from './SoundControls';
@@ -11,8 +13,16 @@ import './style/Lobby.css';
 export default function Lobby() {
   const { state, playerId, socketFunctions } = useContext(stateContext);
   const pack = useActivePack();
+  const toast = useToast();
   // Saved by App the moment this tab joined the room.
   const [roomId] = useState(localStorage.getItem('roomId') ?? '');
+
+  const copyRoomLink = () => {
+    const url = buildRoomInviteUrl(window.location.origin, window.location.pathname, roomId);
+    void navigator.clipboard?.writeText(url).then(() => {
+      toast.show(t('toast.linkCopied'));
+    }).catch(() => {});
+  };
   const playerIds = state.boardState.players;
   const hostId = playerIds[0];
   const hostName = hostId ? state.players[hostId]?.name ?? '' : '';
@@ -25,7 +35,12 @@ export default function Lobby() {
     <section className="lobby">
       <h1 className="lobby__title">{t('lobby.title')}</h1>
       <p className="lobby__hint">{t('lobby.hint')}</p>
-      <p className="lobby__code">{roomId}</p>
+      <div className="lobby__code-row">
+        <p className="lobby__code">{roomId}</p>
+        <button type="button" className="btn btn--small" onClick={copyRoomLink}>
+          {t('lobby.copyLink')}
+        </button>
+      </div>
       <p className="lobby__hint">{t('lobby.pack', { pack: pack.name })}</p>
       <ul className="lobby__players">
         {playerIds.map((id) => {

@@ -10,6 +10,7 @@ import {
   processAvatarFile,
   saveAvatar,
 } from '../avatar';
+import { parseRoomFromSearch } from '../roomLink';
 import { t } from '../i18n';
 
 const groups = ['brown', 'lightblue', 'pink', 'orange', 'red', 'yellow', 'green', 'blue'];
@@ -22,14 +23,17 @@ interface JoinFormProps {
     password: string,
     avatar?: string,
     packName?: string,
+    mode?: 'join' | 'create',
   ) => void;
   error: string;
 }
 
 export default function JoinForm({ onJoin, error }: JoinFormProps) {
-  // Prefilled with the last game, so reopening the page is one click to rejoin.
+  const urlRoom = parseRoomFromSearch(window.location.search);
+  const [mode, setMode] = useState<'join' | 'create'>('join');
+  // Prefilled with the last game (or ?room= invite link), so reopening is one click.
   const [name, setName] = useState(localStorage.getItem('playerName') ?? '');
-  const [roomId, setRoomId] = useState(localStorage.getItem('roomId') ?? '');
+  const [roomId, setRoomId] = useState(() => urlRoom || (localStorage.getItem('roomId') ?? ''));
   const [password, setPassword] = useState(sessionStorage.getItem('teamPassword') ?? '');
   const [packs, setPacks] = useState<string[]>([]);
   const [packsLoaded, setPacksLoaded] = useState(false);
@@ -85,9 +89,17 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmedName = name.trim();
+    const trimmedRoom = roomId.trim().toUpperCase();
     if (!trimmedName || !password) return;
-    const room = roomId.trim().toUpperCase() || 'LOBBY';
-    onJoin(trimmedName, room, password, avatar || undefined, packName || undefined);
+    if (mode === 'join' && !trimmedRoom) return;
+    onJoin(
+      trimmedName,
+      trimmedRoom,
+      password,
+      avatar || undefined,
+      mode === 'create' ? (packName || undefined) : undefined,
+      mode,
+    );
   };
 
   const displayedError = avatarError || error;
@@ -99,6 +111,26 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
           {groups.map(group => (
             <span key={group} style={{ backgroundColor: `var(--group-${group})` }}><Icon name={group} /></span>
           ))}
+        </div>
+        <div className="join__tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'join'}
+            className={`join__tab${mode === 'join' ? ' join__tab--active' : ''}`}
+            onClick={() => setMode('join')}
+          >
+            {t('join.tabJoin')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'create'}
+            className={`join__tab${mode === 'create' ? ' join__tab--active' : ''}`}
+            onClick={() => setMode('create')}
+          >
+            {t('join.tabCreate')}
+          </button>
         </div>
         <div className="join__body">
           <div className="join__head">
@@ -136,31 +168,38 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
             type="text"
             value={roomId}
             maxLength={20}
-            placeholder={t('join.roomPlaceholder')}
+            required={mode === 'join'}
+            placeholder={t(mode === 'create' ? 'join.roomPlaceholderCreate' : 'join.roomPlaceholder')}
             onChange={e => setRoomId(e.target.value)}
           />
 
-          <div className="join__pack-row">
-            <label className="join__label" htmlFor="join-pack">{t('join.pack')}</label>
-            <select
-              id="join-pack"
-              className="field join__pack-select"
-              value={packName}
-              disabled={!packsLoaded || packs.length === 0}
-              onChange={(e) => {
-                setPackName(e.target.value);
-                localStorage.setItem('packName', e.target.value);
-              }}
-            >
-              {!packsLoaded
-                ? <option value="">{t('join.packLoading')}</option>
-                : packs.length === 0
-                  ? <option value="">{t('join.packEmpty')}</option>
-                  : packs.map((pack) => (
-                    <option key={pack} value={pack}>{pack}</option>
-                  ))}
-            </select>
-          </div>
+          {mode === 'create'
+            ? (
+              <div className="join__settings" aria-label={t('join.roomSettings')}>
+                <div className="join__pack-row">
+                  <label className="join__label" htmlFor="join-pack">{t('join.pack')}</label>
+                  <select
+                    id="join-pack"
+                    className="field join__pack-select"
+                    value={packName}
+                    disabled={!packsLoaded || packs.length === 0}
+                    onChange={(e) => {
+                      setPackName(e.target.value);
+                      localStorage.setItem('packName', e.target.value);
+                    }}
+                  >
+                    {!packsLoaded
+                      ? <option value="">{t('join.packLoading')}</option>
+                      : packs.length === 0
+                        ? <option value="">{t('join.packEmpty')}</option>
+                        : packs.map((pack) => (
+                          <option key={pack} value={pack}>{pack}</option>
+                        ))}
+                  </select>
+                </div>
+              </div>
+            )
+            : null}
 
           <label className="join__label" htmlFor="join-avatar">{t('join.avatar')}</label>
           <div className="join__avatar">
@@ -193,8 +232,12 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
 
           {displayedError ? <p className="join__error" role="alert">{displayedError}</p> : null}
 
-          <button className="btn btn--primary btn--big" type="submit" disabled={!name.trim() || !password}>
-            {t('join.submit')}
+          <button
+            className="btn btn--primary btn--big"
+            type="submit"
+            disabled={!name.trim() || !password || (mode === 'join' && !roomId.trim())}
+          >
+            {t(mode === 'create' ? 'join.createBtn' : 'join.submit')}
           </button>
         </div>
       </form>

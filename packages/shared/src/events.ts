@@ -23,7 +23,14 @@ export interface ServerToClientEvents {
 }
 
 export interface ClientToServerEvents {
-  'new player': (name: string, roomId: string, playerToken: string, avatar?: string, packName?: string) => void;
+  'new player': (
+    name: string,
+    roomId: string,
+    playerToken: string,
+    avatar?: string,
+    packName?: string,
+    mode?: 'join' | 'create',
+  ) => void;
   'start game': (payload?: string) => void;
   'restart lobby': () => void;
   // Lobby controls (before game start): host can kick a player; any seated player can switch to spectator.

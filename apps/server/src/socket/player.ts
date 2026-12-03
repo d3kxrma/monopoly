@@ -3,6 +3,7 @@ import { toPackData, type GameState } from '@monopoly/shared';
 import { sanitizeName, sendToLog } from '../game';
 import {
   deleteRoomAvatar,
+  generateRoomCode,
   getOrCreateRoom,
   getRoom,
   MAX_PLAYERS,
@@ -39,12 +40,25 @@ export const isNameTaken = (state: GameState, name: string): boolean => {
 export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
   // A player joins a room. This is the only handler that runs before the socket
   // has a room; every other handler resolves the room from `socket.data.roomId`.
-  socket.on('new player', (rawName, rawRoomId, rawToken, rawAvatar, rawPackName) => {
+  socket.on('new player', (rawName, rawRoomId, rawToken, rawAvatar, rawPackName, mode) => {
     // Ignore duplicate registrations from the same socket (e.g. a resend).
     if (socket.data.roomId) return;
 
-    const roomId = normalizeRoomId(rawRoomId);
+    const rawTrimmed = typeof rawRoomId === 'string' ? rawRoomId.trim() : '';
+    const roomId = mode === 'create' && !rawTrimmed
+      ? generateRoomCode()
+      : normalizeRoomId(rawRoomId);
     const existingRoom = getRoom(roomId);
+
+    if (mode === 'join' && !existingRoom) {
+      socket.emit('join error', 'error.roomNotFound');
+      return;
+    }
+    if (mode === 'create' && existingRoom) {
+      socket.emit('join error', 'error.roomExists');
+      return;
+    }
+
     const seatId = existingRoom?.tokens.get(rawToken);
     const newName = sanitizeName(rawName) || 'Гравець';
 

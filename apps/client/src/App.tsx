@@ -8,6 +8,7 @@ import JoinForm from './components/JoinForm';
 import { useToast } from './components/Toast';
 import { t, useLocale } from './i18n';
 import { setActivePack } from './packStore';
+import { buildRoomInviteUrl } from './roomLink';
 import stateContext from './internal';
 import type { AppSocket, SocketFunctions } from './types';
 import './App.css';
@@ -20,8 +21,8 @@ const socketUrl = typeof __SOCKET_URL__ !== 'undefined' ? __SOCKET_URL__ : '';
 const socket: AppSocket = io(socketUrl || undefined, { autoConnect: false });
 
 const socketFunctions: SocketFunctions = {
-  newPlayer: (name, roomId, playerToken, avatar, packName) => (
-    socket.emit('new player', name, roomId, playerToken, avatar, packName)
+  newPlayer: (name, roomId, playerToken, avatar, packName, mode) => (
+    socket.emit('new player', name, roomId, playerToken, avatar, packName, mode)
   ),
   rollDice: () => socket.emit('roll dice'),
   buyProperty: () => socket.emit('buy property', true),
@@ -102,6 +103,7 @@ export default function App() {
     password: string;
     avatar?: string;
     packName?: string;
+    mode?: 'join' | 'create';
   } | null>(null);
 
   const handleJoin = (
@@ -110,10 +112,11 @@ export default function App() {
     password: string,
     avatar?: string,
     packName?: string,
+    mode?: 'join' | 'create',
   ) => {
     const playerToken = localStorage.getItem('playerToken') ?? '';
     session.current = {
-      name, roomId, playerToken, password, avatar, packName,
+      name, roomId, playerToken, password, avatar, packName, mode,
     };
     setError('');
     // `onConnect` joins the room as soon as the password is accepted.
@@ -126,9 +129,9 @@ export default function App() {
     const onConnect = () => {
       if (!session.current) return;
       const {
-        name, roomId, playerToken, avatar, packName,
+        name, roomId, playerToken, avatar, packName, mode,
       } = session.current;
-      socketFunctions.newPlayer(name, roomId, playerToken, avatar, packName);
+      socketFunctions.newPlayer(name, roomId, playerToken, avatar, packName, mode);
     };
     const onJoined = (info: JoinedInfo) => {
       if (info.pack) {
@@ -152,6 +155,14 @@ export default function App() {
       localStorage.setItem('playerName', session.current.name);
       localStorage.setItem('roomId', info.roomId);
       localStorage.setItem('playerToken', info.playerToken);
+      session.current.roomId = info.roomId;
+      session.current.mode = 'join';
+      try {
+        const inviteUrl = buildRoomInviteUrl(window.location.origin, window.location.pathname, info.roomId);
+        window.history.replaceState(null, '', inviteUrl);
+      } catch {
+        // Ignore history API restrictions.
+      }
     };
     const onConnectError = (err: Error) => {
       // An active socket keeps retrying by itself; otherwise the server refused it.

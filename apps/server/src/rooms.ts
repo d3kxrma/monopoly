@@ -68,6 +68,20 @@ const freshState = (): GameState => ({
   loaded: true,
 });
 
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+// Generate a unique 6-character uppercase room code for auto-created lobbies.
+export const generateRoomCode = (): string => {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    let code = '';
+    for (let i = 0; i < 6; i += 1) {
+      code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+    }
+    if (!rooms.has(code)) return code;
+  }
+  return randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase();
+};
+
 // Normalise a raw room code to a safe, shareable id; blank falls back to LOBBY.
 export const normalizeRoomId = (raw: unknown): string => {
   const value = (typeof raw === 'string' ? raw : '')

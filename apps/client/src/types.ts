@@ -10,7 +10,14 @@ import type {
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export interface SocketFunctions {
-  newPlayer: (name: string, roomId: string, playerToken: string, avatar?: string, packName?: string) => void;
+  newPlayer: (
+    name: string,
+    roomId: string,
+    playerToken: string,
+    avatar?: string,
+    packName?: string,
+    mode?: 'join' | 'create',
+  ) => void;
   rollDice: () => void;
   buyProperty: () => void;
   chooseIncomeTax: (choice: 'flat' | 'percent') => void;

@@ -437,3 +437,62 @@ describe('finished room automatic cleanup on disconnect', () => {
     expect(room.state.players.s1.disconnectedAt).toBeTypeOf('number');
   });
 });
+
+describe('join and create room modes', () => {
+  it('emits error.roomNotFound when joining a non-existent room in join mode', () => {
+    const { io } = makeIo();
+    const s1 = makeSocket('s1');
+    registerPlayerHandlers(io, s1.socket);
+
+    s1.handlers['new player']('Олена', 'NO-SUCH-ROOM', '', undefined, undefined, 'join');
+
+    expect(s1.emit).toHaveBeenCalledWith('join error', 'error.roomNotFound');
+    expect(getRoom('NO-SUCH-ROOM')).toBeUndefined();
+  });
+
+  it('creates a room in create mode (with pack and auto-generated code) and rejects duplicate room codes', () => {
+    const { io } = makeIo();
+
+    // Auto-generated room code when blank
+    const autoSock = makeSocket('s-auto');
+    registerPlayerHandlers(io, autoSock.socket);
+    autoSock.handlers['new player']('Олена', '', '', undefined, 'work', 'create');
+
+    const autoJoined = autoSock.emit.mock.calls.find(([event]) => event === 'joined')?.[1] as { roomId: string; pack?: { name: string } } | undefined;
+    expect(autoJoined).toBeDefined();
+    expect(autoJoined!.roomId).toMatch(/^[A-Z0-9]{6}$/);
+    expect(autoJoined!.pack?.name).toBe('work');
+    createdRooms.push(autoJoined!.roomId);
+
+    // Explicit room code
+    const s1 = makeSocket('s1');
+    registerPlayerHandlers(io, s1.socket);
+    s1.handlers['new player']('Богдан', 'MY-ROOM', '', undefined, 'work', 'create');
+    createdRooms.push('MY-ROOM');
+    expect(getRoom('MY-ROOM')?.pack.name).toBe('work');
+
+    // Duplicate room code rejected in create mode
+    const dup = makeSocket('s2');
+    registerPlayerHandlers(io, dup.socket);
+    dup.handlers['new player']('Іван', 'MY-ROOM', '', undefined, 'default', 'create');
+    expect(dup.emit).toHaveBeenCalledWith('join error', 'error.roomExists');
+  });
+
+  it('allows joining an existing room in join mode and preserves its existing pack', () => {
+    const { io } = makeIo();
+    const roomId = 'EXISTING-JOIN';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    registerPlayerHandlers(io, host.socket);
+    host.handlers['new player']('Олена', roomId, '', undefined, 'work', 'create');
+
+    const guest = makeSocket('s2');
+    registerPlayerHandlers(io, guest.socket);
+    guest.handlers['new player']('Богдан', roomId, '', undefined, 'default', 'join');
+
+    const guestJoined = guest.emit.mock.calls.find(([event]) => event === 'joined')?.[1] as { roomId: string; pack?: { name: string } } | undefined;
+    expect(guestJoined?.roomId).toBe(roomId);
+    expect(guestJoined?.pack?.name).toBe('work');
+  });
+});
