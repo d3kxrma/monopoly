@@ -5,9 +5,8 @@ import displayPositionsContext from '../../displayPositionsContext';
 import { useSettledState } from '../../useSettledState';
 import Disc from '../Disc';
 import Icon from '../Icon';
-import EffectsToggle from '../EffectsToggle';
 import LocaleSwitcher from '../LocaleSwitcher';
-import SoundControls from '../SoundControls';
+import SettingsMenu from '../SettingsMenu';
 import { formatTime, plural, t } from '../../i18n';
 import Balance from './Balance';
 import GameTimer from './GameTimer';
@@ -58,9 +57,8 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
           <GameTimer />
         </div>
         <div className="players__controls">
-          <SoundControls />
           <LocaleSwitcher />
-          <EffectsToggle />
+          <SettingsMenu />
           <button
             type="button"
             className="sound-controls__btn"

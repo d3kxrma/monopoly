@@ -381,6 +381,13 @@
     "sound.unmute": "Unmute sound",
     "sound.volume": "Sound volume",
 
+    "settings.title": "Settings",
+    "settings.effects": "Visual effects",
+    "settings.sfx": "Sound effects",
+    "settings.sfxVolume": "Effects volume",
+    "settings.music": "Background music",
+    "settings.musicVolume": "Music volume",
+
     "profile.title": "Profile: {name}",
     "profile.balance": "Balance",
     "profile.properties": "Properties",

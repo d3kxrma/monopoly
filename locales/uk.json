@@ -381,6 +381,13 @@
     "sound.unmute": "Увімкнути звук",
     "sound.volume": "Гучність звуку",
 
+    "settings.title": "Налаштування",
+    "settings.effects": "Візуальні ефекти",
+    "settings.sfx": "Звукові ефекти",
+    "settings.sfxVolume": "Гучність ефектів",
+    "settings.music": "Фонова музика",
+    "settings.musicVolume": "Гучність музики",
+
     "profile.title": "Профіль: {name}",
     "profile.balance": "Баланс",
     "profile.properties": "Власність",
