@@ -15,9 +15,15 @@ COPY apps/client/package.json apps/client/package.json
 RUN pnpm install --frozen-lockfile
 
 # Copy the rest of the sources, build the client, and extract prod-only server deps.
+# @monopoly/shared imports ../../../packs/default/*.json relative to its realpath
+# (inside .pnpm/.../node_modules/@monopoly/shared/src), so place packs/default there.
 COPY . .
 RUN pnpm --filter @monopoly/client build \
- && pnpm --filter @monopoly/server --prod deploy --legacy /prod
+ && pnpm --filter @monopoly/server --prod deploy --legacy /prod \
+ && shared_real=$(readlink -f /prod/node_modules/@monopoly/shared) \
+ && packs_target="$(dirname "$(dirname "$shared_real")")/packs" \
+ && mkdir -p "$packs_target" \
+ && cp -r /app/packs/default "$packs_target/default"
 
 # ---- Runtime stage: minimal production image (no pnpm/corepack, non-root) ----
 FROM node:24-alpine AS runtime
@@ -27,8 +33,6 @@ ENV PACKS_DIR=/app/packs
 WORKDIR /app
 
 COPY --from=build --chown=node:node /prod ./server
-# @monopoly/shared resolves ../../../packs/default/*.json from inside server/node_modules/@monopoly/shared/src.
-COPY --from=build --chown=node:node /app/packs/default ./server/node_modules/packs/default
 COPY --from=build --chown=node:node /app/packs ./packs
 COPY --from=build --chown=node:node /app/apps/client/dist ./client/dist
 
