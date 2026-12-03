@@ -56,6 +56,12 @@
     "lobby.becomeSpectator": "Switch to spectator mode",
     "lobby.youAreSpectator": "You are spectating. Waiting for the game to start.",
 
+    "leaveRoom.btn": "Leave room",
+    "leaveRoom.confirmTitle": "Leave the game?",
+    "leaveRoom.confirmHint": "You will forfeit the current match and your properties will be released.",
+    "leaveRoom.confirmBtn": "Leave game",
+    "leaveRoom.cancel": "Stay",
+
     "error.wrongPassword": "Incorrect password.",
     "error.tooManyAttempts": "Too many attempts, please try again later.",
     "error.noConnection": "No connection to the server, retrying...",
@@ -222,6 +228,7 @@
     "log.spectatorName": "{name} (spectator)",
     "log.joined": "{name} joins the game. Colour: {color}",
     "log.leftLobby": "{name} leaves the room.",
+    "log.leftGame": "{name} leaves the game.",
     "log.kicked": "{name} was kicked from the room by the host.",
     "log.becameSpectator": "{name} switches to spectator mode.",
     "log.alreadyStarted": "{name}, the game has already started, cannot join!",

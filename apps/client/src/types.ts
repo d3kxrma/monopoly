@@ -34,6 +34,7 @@ export interface SocketFunctions {
   restartLobby: () => void;
   kickPlayer: (targetId: string) => void;
   becomeSpectator: () => void;
+  leaveRoom: () => void;
   buildHouse: (tileID: number) => void;
   sellHouse: (tileID: number) => void;
   mortgageProperty: (tileID: number) => void;
@@ -52,6 +53,7 @@ export interface StateContextValue {
   socketFunctions: SocketFunctions;
   playerId: string | false;
   socket: AppSocket;
+  onLeaveRoom: () => void;
 }
 
 export interface TradeDraftTarget {

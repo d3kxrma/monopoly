@@ -24,6 +24,7 @@ const lines: Record<string, string> = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
   gavel: 'M13 4l7 7M10 7l7 7M11.5 5.5l-3 3M18.5 12.5l-3 3M12 10l-8 8 2 2 8-8M13 21h8',
   send: 'M4 12l16-7-5 15-4-6zM11 14l9-9',
+  leave: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   // Optional extra icons for custom packs.
   storage: 'M4 6a8 2 0 1 0 16 0 8 2 0 1 0-16 0M4 6l1.8 12.6c.2 1.4 2.9 2.4 6.2 2.4s6-1 6.2-2.4L20 6M9 13l2 2 4-4',
   chart: 'M4 4v16h16M8 16v-4M12 16V8M16 16v-6',

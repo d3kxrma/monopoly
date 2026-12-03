@@ -56,6 +56,12 @@
     "lobby.becomeSpectator": "Перейти в режим глядача",
     "lobby.youAreSpectator": "Ви в режимі глядача. Очікуємо старт гри.",
 
+    "leaveRoom.btn": "Вийти з кімнати",
+    "leaveRoom.confirmTitle": "Вийти з гри?",
+    "leaveRoom.confirmHint": "Ви покинете поточну партію, і вся ваша власність буде звільнена.",
+    "leaveRoom.confirmBtn": "Вийти з гри",
+    "leaveRoom.cancel": "Залишитися",
+
     "error.wrongPassword": "Неправильний пароль.",
     "error.tooManyAttempts": "Забагато спроб, спробуйте пізніше.",
     "error.noConnection": "Немає зв’язку із сервером, пробуємо ще раз...",
@@ -222,6 +228,7 @@
     "log.spectatorName": "{name} (глядач)",
     "log.joined": "{name} приєднується до гри. Колір: {color}",
     "log.leftLobby": "{name} виходить із кімнати.",
+    "log.leftGame": "{name} покидає гру.",
     "log.kicked": "{name} виключено з кімнати хостом.",
     "log.becameSpectator": "{name} переходить у режим глядача.",
     "log.alreadyStarted": "{name}, гра вже почалася, приєднатися не можна!",

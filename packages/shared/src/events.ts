@@ -36,6 +36,7 @@ export interface ClientToServerEvents {
   // Lobby controls (before game start): host can kick a player; any seated player can switch to spectator.
   'kick player': (targetId: string) => void;
   'become spectator': () => void;
+  'leave room': () => void;
   'send chat': (message: string) => void;
   // The server rolls the dice, moves the player, and resolves the tile it lands
   // on — clients no longer generate dice or drive movement (anti-cheat).

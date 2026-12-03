@@ -8,7 +8,7 @@ import JoinForm from './components/JoinForm';
 import { useToast } from './components/Toast';
 import { t, useLocale } from './i18n';
 import { setActivePack } from './packStore';
-import { buildRoomInviteUrl } from './roomLink';
+import { buildRoomInviteUrl, clearRoomFromUrl } from './roomLink';
 import stateContext from './internal';
 import type { AppSocket, SocketFunctions } from './types';
 import './App.css';
@@ -40,6 +40,7 @@ const socketFunctions: SocketFunctions = {
   restartLobby: () => socket.emit('restart lobby'),
   kickPlayer: (targetId) => socket.emit('kick player', targetId),
   becomeSpectator: () => socket.emit('become spectator'),
+  leaveRoom: () => socket.emit('leave room'),
   buildHouse: (tileID) => socket.emit('build house', tileID),
   sellHouse: (tileID) => socket.emit('sell house', tileID),
   mortgageProperty: (tileID) => socket.emit('mortgage property', tileID),
@@ -123,6 +124,32 @@ export default function App() {
     socket.auth = { password };
     // Already connecting (e.g. a double click): the pending attempt will do.
     if (!socket.active) socket.connect();
+  };
+
+  const handleLeaveRoom = () => {
+    if (socket.connected) socketFunctions.leaveRoom();
+    session.current = null;
+    socket.disconnect();
+    try {
+      localStorage.removeItem('playerToken');
+      localStorage.removeItem('roomId');
+    } catch {
+      // Ignore storage errors.
+    }
+    try {
+      const cleanUrl = clearRoomFromUrl(
+        window.location.origin,
+        window.location.pathname,
+        window.location.search,
+      );
+      window.history.replaceState(null, '', cleanUrl);
+    } catch {
+      // Ignore history API restrictions.
+    }
+    dispatch({ type: 'updateGameState', payload: initialState });
+    setPlayerId(false);
+    setJoined(false);
+    setError('');
   };
 
   useEffect(() => {
@@ -251,7 +278,7 @@ export default function App() {
 
   return (
     <stateContext.Provider value={{
-      state, socketFunctions, playerId, socket,
+      state, socketFunctions, playerId, socket, onLeaveRoom: handleLeaveRoom,
     }}
     >
       <main className="App">

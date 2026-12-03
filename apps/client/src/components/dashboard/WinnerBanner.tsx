@@ -9,7 +9,9 @@ import { formatGameDuration } from './GameTimer';
 
 // Game-over modal announcing the last player standing.
 export default function WinnerBanner() {
-  const { state, socketFunctions, playerId } = useContext(stateContext);
+  const {
+    state, socketFunctions, playerId, onLeaveRoom,
+  } = useContext(stateContext);
   const { backdropMotion, modalMotion } = useModalMotion();
   const hostId = state.boardState.players[0];
   const canRestart = typeof playerId === 'string' && (
@@ -43,17 +45,26 @@ export default function WinnerBanner() {
                   </p>
                 )
                 : null}
-              {canRestart
-                ? (
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--big"
-                    onClick={() => socketFunctions.restartLobby()}
-                  >
-                    {t('winner.restartLobby')}
-                  </button>
-                )
-                : null}
+              <div className="modal__actions">
+                {canRestart
+                  ? (
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--big"
+                      onClick={() => socketFunctions.restartLobby()}
+                    >
+                      {t('winner.restartLobby')}
+                    </button>
+                  )
+                  : null}
+                <button
+                  type="button"
+                  className="btn btn--big"
+                  onClick={onLeaveRoom}
+                >
+                  {t('leaveRoom.btn')}
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )

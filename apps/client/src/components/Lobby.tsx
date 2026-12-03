@@ -10,7 +10,9 @@ import './style/Lobby.css';
 
 // Fills the middle of the board until the game starts.
 export default function Lobby() {
-  const { state, playerId, socketFunctions } = useContext(stateContext);
+  const {
+    state, playerId, socketFunctions, onLeaveRoom,
+  } = useContext(stateContext);
   const pack = useActivePack();
   const toast = useToast();
   // Saved by App the moment this tab joined the room.
@@ -106,6 +108,10 @@ export default function Lobby() {
             </button>
           )
           : null}
+        <button className="btn" type="button" onClick={onLeaveRoom}>
+          <Icon name="leave" />
+          {t('leaveRoom.btn')}
+        </button>
       </div>
       <p className="lobby__hint">
         {plural(playerIds.length, 'plural.player')} (2–8)

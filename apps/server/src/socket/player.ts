@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
 import { toPackData, type GameState } from '@monopoly/shared';
-import { sanitizeName, sendToLog } from '../game';
+import { eliminatePlayer, sanitizeName, sendToLog } from '../game';
 import {
+  deleteRoom,
   deleteRoomAvatar,
   generateRoomCode,
   getOrCreateRoom,
@@ -12,6 +13,7 @@ import {
   saveRoomAvatar,
   type Room,
 } from '../rooms';
+import { drainAuctionQueue } from './auction';
 import { deleteFinishedRoomIfEmpty } from './offline';
 import { reject, type AppServer, type AppSocket } from './types';
 
@@ -169,6 +171,48 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
       playerId: socket.id, playerToken: '', roomId: room.id, spectator: true, pack: toPackData(room.pack),
     });
     io.to(room.id).emit('update', state);
+  });
+
+  // Explicitly leave the current room (lobby, spectator, or active game forfeit).
+  socket.on('leave room', () => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    const { playerId } = socket.data;
+
+    void socket.leave(room.id);
+    if (playerId) void socket.leave(playerId);
+    socket.data.roomId = undefined;
+
+    if (!state.boardState.gameStarted) {
+      const leftName = removeLobbyPlayer(room, playerId);
+      if (leftName) {
+        sendToLog(state, 'log.leftLobby', { name: leftName });
+      }
+      const remainingSockets = io.sockets.adapter.rooms.get(room.id)?.size ?? 0;
+      if (state.boardState.players.length === 0 && remainingSockets === 0) {
+        deleteRoom(room.id);
+        return;
+      }
+      io.to(room.id).emit('update', state);
+      return;
+    }
+
+    // Remove reconnect tokens for this player so they don't reclaim the seat.
+    room.tokens.forEach((seat, token) => {
+      if (seat === playerId) room.tokens.delete(token);
+    });
+
+    if (state.players[playerId] && !state.boardState.winner) {
+      const wasCurrent = state.boardState.currentPlayer.id === playerId;
+      eliminatePlayer(state, playerId, 'log.leftGame', wasCurrent, room.pack, room.decks);
+      if (deleteFinishedRoomIfEmpty(io, room)) return;
+      if (drainAuctionQueue(io, room)) return;
+      io.to(room.id).emit('update', state);
+      return;
+    }
+
+    deleteFinishedRoomIfEmpty(io, room);
   });
 
   // A player disconnects: in the lobby free their seat right away so offline

@@ -30,6 +30,7 @@ const makeSocket = (id: string) => {
   const handlers: Record<string, (...args: unknown[]) => void> = {};
   const emit = vi.fn();
   const join = vi.fn();
+  const leave = vi.fn();
   const disconnectSockets = vi.fn();
   const socket = {
     id,
@@ -39,10 +40,11 @@ const makeSocket = (id: string) => {
     }),
     emit,
     join,
+    leave,
     to: vi.fn(() => ({ disconnectSockets })),
   } as unknown as AppSocket;
   return {
-    socket, handlers, emit, join, disconnectSockets,
+    socket, handlers, emit, join, leave, disconnectSockets,
   };
 };
 
@@ -494,5 +496,91 @@ describe('join and create room modes', () => {
     const guestJoined = guest.emit.mock.calls.find(([event]) => event === 'joined')?.[1] as { roomId: string; pack?: { name: string } } | undefined;
     expect(guestJoined?.roomId).toBe(roomId);
     expect(guestJoined?.pack?.name).toBe('work');
+  });
+});
+
+describe('leave room', () => {
+  it('removes a lobby player, promotes next host, and deletes room when last player leaves', () => {
+    const { io } = makeIo();
+    const roomId = 'LEAVE-LOBBY';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    const guest = makeSocket('s2');
+    registerPlayerHandlers(io, host.socket);
+    registerPlayerHandlers(io, guest.socket);
+
+    host.handlers['new player']('Alice', roomId, '');
+    guest.handlers['new player']('Bob', roomId, '');
+
+    const room = getRoom(roomId)!;
+    expect(room.state.boardState.players).toEqual(['s1', 's2']);
+
+    host.handlers['leave room']();
+    expect(host.leave).toHaveBeenCalledWith(roomId);
+    expect(host.socket.data.roomId).toBeUndefined();
+    expect(room.state.players.s1).toBeUndefined();
+    expect(room.state.boardState.players).toEqual(['s2']);
+    expect(room.state.boardState.logs.some((l) => l.key === 'log.leftLobby')).toBe(true);
+
+    // Last player leaves -> room is deleted.
+    guest.handlers['leave room']();
+    expect(getRoom(roomId)).toBeUndefined();
+  });
+
+  it('allows a spectator to leave without affecting seated players', () => {
+    const { io } = makeIo();
+    const roomId = 'LEAVE-SPEC';
+    createdRooms.push(roomId);
+
+    const p1 = makeSocket('s1');
+    const p2 = makeSocket('s2');
+    registerPlayerHandlers(io, p1.socket);
+    registerPlayerHandlers(io, p2.socket);
+    p1.handlers['new player']('Alice', roomId, '');
+    p2.handlers['new player']('Bob', roomId, '');
+
+    const room = getRoom(roomId)!;
+    room.state.boardState.gameStarted = true;
+    io.sockets.adapter.rooms.set(roomId, new Set(['s1', 's2', 'spec1']));
+
+    const spec = makeSocket('spec1');
+    registerPlayerHandlers(io, spec.socket);
+    spec.handlers['new player']('Watcher', roomId, '');
+
+    spec.handlers['leave room']();
+    expect(spec.leave).toHaveBeenCalledWith(roomId);
+    expect(spec.socket.data.roomId).toBeUndefined();
+    expect(room.state.boardState.players).toEqual(['s1', 's2']);
+    expect(room.state.boardState.winner).toBeNull();
+  });
+
+  it('eliminates a seated player who leaves mid-game, advances turn, and crowns the last remaining player', () => {
+    const { io } = makeIo();
+    const roomId = 'LEAVE-MIDGAME';
+    createdRooms.push(roomId);
+
+    const p1 = makeSocket('s1');
+    const p2 = makeSocket('s2');
+    registerPlayerHandlers(io, p1.socket);
+    registerPlayerHandlers(io, p2.socket);
+    registerTurnHandlers(io, p1.socket);
+
+    p1.handlers['new player']('Alice', roomId, '');
+    p2.handlers['new player']('Bob', roomId, '');
+    p1.handlers['start game']();
+
+    const room = getRoom(roomId)!;
+    io.sockets.adapter.rooms.set(roomId, new Set(['s2']));
+    room.state.boardState.currentPlayer = { id: 's1', hasMoved: false };
+
+    p1.handlers['leave room']();
+
+    expect(p1.leave).toHaveBeenCalledWith(roomId);
+    expect(room.state.players.s1).toBeUndefined();
+    expect(room.state.boardState.finishedPlayers.s1?.name).toBe('Alice');
+    expect(room.state.boardState.winner?.name).toBe('Bob');
+    expect(room.state.boardState.logs.some((l) => l.key === 'log.leftGame')).toBe(true);
+    expect([...room.tokens.values()]).not.toContain('s1');
   });
 });

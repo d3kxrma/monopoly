@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRoomInviteUrl, parseRoomFromSearch } from './roomLink';
+import { buildRoomInviteUrl, clearRoomFromUrl, parseRoomFromSearch } from './roomLink';
 
 describe('roomLink helpers', () => {
   it('parses and normalizes ?room= query parameter', () => {
@@ -19,6 +19,18 @@ describe('roomLink helpers', () => {
     );
     expect(buildRoomInviteUrl('http://localhost:5173', '/play', 'ROOM 1')).toBe(
       'http://localhost:5173/play?room=ROOM%201',
+    );
+  });
+
+  it('removes only the ?room= parameter when leaving a room', () => {
+    expect(clearRoomFromUrl('https://monopoly.example', '/', '?room=GAME-42')).toBe(
+      'https://monopoly.example/',
+    );
+    expect(clearRoomFromUrl('https://monopoly.example', '/play', '?foo=1&room=GAME-42&bar=2')).toBe(
+      'https://monopoly.example/play?foo=1&bar=2',
+    );
+    expect(clearRoomFromUrl('https://monopoly.example', '/', '')).toBe(
+      'https://monopoly.example/',
     );
   });
 });

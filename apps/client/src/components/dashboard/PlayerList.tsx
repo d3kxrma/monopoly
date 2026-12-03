@@ -19,11 +19,24 @@ import { formatSignedDelta, getLatestTransactionByPlayer } from './transactionDe
 // `activePlayerId` is held by Dashboard so the turn marker only moves once every
 // token has finished walking, rather than the instant the server flips turns.
 export default function PlayerList({ activePlayerId }: { activePlayerId: string }) {
-  const { state, playerId } = useContext(stateContext);
+  const { state, playerId, onLeaveRoom } = useContext(stateContext);
   const { moving } = useContext(displayPositionsContext);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [shownLatestTx, setShownLatestTx] = useState<Record<string, Transaction>>({});
   const ownedProps = Object.values(state.boardState.ownedProps);
+  const isActiveSeatedPlayer = typeof playerId === 'string'
+    && Boolean(state.players[playerId])
+    && state.boardState.gameStarted
+    && !state.boardState.winner;
+
+  const handleLeaveClick = () => {
+    if (isActiveSeatedPlayer) {
+      setConfirmLeave(true);
+    } else {
+      onLeaveRoom();
+    }
+  };
 
   // Sync the displayed last-transaction badge only when tokens have settled so
   // an in-progress walk is not spoiled early.
@@ -43,6 +56,15 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
           <SoundControls />
           <LocaleSwitcher />
           <EffectsToggle />
+          <button
+            type="button"
+            className="sound-controls__btn"
+            aria-label={t('leaveRoom.btn')}
+            title={t('leaveRoom.btn')}
+            onClick={handleLeaveClick}
+          >
+            <Icon name="leave" />
+          </button>
         </div>
       </div>
 
@@ -170,6 +192,41 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
         playerId={selectedPlayerId}
         onClose={() => setSelectedPlayerId(null)}
       />
+
+      {confirmLeave
+        ? (
+          <div className="modal__overlay" role="presentation" onClick={() => setConfirmLeave(false)}>
+            <div
+              className="modal__card"
+              role="dialog"
+              aria-label={t('leaveRoom.confirmTitle')}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className="modal__title">{t('leaveRoom.confirmTitle')}</h2>
+              <p className="modal__hint">{t('leaveRoom.confirmHint')}</p>
+              <div className="modal__actions">
+                <button
+                  type="button"
+                  className="btn btn--danger"
+                  onClick={() => {
+                    setConfirmLeave(false);
+                    onLeaveRoom();
+                  }}
+                >
+                  {t('leaveRoom.confirmBtn')}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setConfirmLeave(false)}
+                >
+                  {t('leaveRoom.cancel')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+        : null}
     </section>
   );
 }
