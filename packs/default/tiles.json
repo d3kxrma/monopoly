@@ -26,7 +26,8 @@
   {
     "nameKey": "tile.incomeTax",
     "tileType": "expense",
-    "rent": 200
+    "rent": 200,
+    "taxPercent": 10
   },
   {
     "name": "Reading Railroad",
@@ -118,7 +119,7 @@
     "houseCost": 100
   },
   {
-    "tileType": "chance"
+    "tileType": "chest"
   },
   {
     "name": "Rockingham Lodge",

@@ -87,12 +87,16 @@ describe('checkOfflineRooms', () => {
     room.state.boardState.ownedProps[1] = {
       id: 'p1', color: 'red', houses: 2, mortgaged: false,
     };
-    room.state.boardState.openMarket[1] = {
-      seller: 'p1', price: 100, sellerName: 'Марічка', tileName: 'Parker St.',
-    };
-    room.offers.push({
-      tileID: 1, buyerId: 'p2', ownerId: 'p1', price: 90, expiresAt: Date.now() + 60_000,
-    });
+    room.state.boardState.pendingTrades = [{
+      id: 't1',
+      fromPlayerId: 'p2',
+      fromPlayerName: 'Богдан',
+      toPlayerId: 'p1',
+      toPlayerName: 'Марічка',
+      offer: { properties: [], cash: 90, jailCards: 0 },
+      request: { properties: [1], cash: 0, jailCards: 0 },
+      expiresAt: Date.now() + 60_000,
+    }];
     room.state.players.p1.disconnectedAt = Date.now() - (5 * 60 + 1) * 1000;
 
     checkOfflineRooms(io);
@@ -100,8 +104,7 @@ describe('checkOfflineRooms', () => {
     expect(room.state.players.p1).toBeUndefined();
     expect(room.state.boardState.finishedPlayers.p1?.name).toBe('Марічка');
     expect(room.state.boardState.ownedProps[1]).toBeUndefined();
-    expect(room.state.boardState.openMarket[1]).toBeUndefined();
-    expect(room.offers).toHaveLength(0);
+    expect(room.state.boardState.pendingTrades).toHaveLength(0);
     expect(room.state.boardState.currentPlayer.id).toBe('p2');
     expect(room.state.boardState.logs.some((l) => l.key === 'log.disqualified')).toBe(true);
     expect(roomEmit).toHaveBeenCalledTimes(1);

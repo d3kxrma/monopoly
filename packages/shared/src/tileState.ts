@@ -42,4 +42,10 @@ tileState.forEach((tile, index) => {
 // Whole-number maths: `price / 2 * 1.1` gives 99.00000000000001 for 180.
 export const unmortgageCost = (price: number): number => Math.ceil((price * 11) / 20);
 
+// 10% interest on a mortgage (paid immediately when acquiring a mortgaged property
+// without lifting it right away). Guarantees mortgageValue + interest === unmortgageCost.
+export const mortgageInterest = (price: number): number => (
+  unmortgageCost(price) - Math.floor(price / 2)
+);
+
 export default tileState;

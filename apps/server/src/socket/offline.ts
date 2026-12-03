@@ -1,6 +1,12 @@
 import type { Player } from '@monopoly/shared';
-import { eliminatePlayer, nextTurn, sendToLog } from '../game';
+import {
+  eliminatePlayer,
+  hasPendingBlockers,
+  nextTurn,
+  sendToLog,
+} from '../game';
 import { deleteRoom, getRooms } from '../rooms';
+import { drainAuctionQueue } from './auction';
 import type { AppServer } from './types';
 
 // Turns of a player who has been offline for longer than this are skipped.
@@ -45,8 +51,7 @@ export function checkOfflineRooms(io: AppServer): void {
       const player = state.players[id];
       if (!player || !isOfflineFor(player, DISQUALIFY_AFTER_MINUTES)) return;
       const wasCurrent = boardState.currentPlayer.id === id;
-      room.offers = room.offers.filter((offer) => offer.buyerId !== id && offer.ownerId !== id);
-      eliminatePlayer(state, id, 'log.disqualified', wasCurrent);
+      eliminatePlayer(state, id, 'log.disqualified', wasCurrent, room.pack, room.decks);
       changed = true;
     });
 
@@ -55,8 +60,12 @@ export function checkOfflineRooms(io: AppServer): void {
       return;
     }
 
+    if (drainAuctionQueue(io, room)) {
+      return;
+    }
+
     const current = state.players[boardState.currentPlayer.id];
-    if (current && isOfflineFor(current, SKIP_TURN_AFTER_MINUTES)) {
+    if (current && isOfflineFor(current, SKIP_TURN_AFTER_MINUTES) && !hasPendingBlockers(state)) {
       sendToLog(state, 'log.turnSkipped', { name: current.name });
       // Skip the whole turn, including an extra roll for a double.
       state.turnInfo = {};

@@ -8,7 +8,7 @@ export const rollDice = (): DiceValue => {
 };
 
 // Money for passing GO.
-const START_BONUS = 200;
+export const START_BONUS = 200;
 
 // Advance a player `steps` tiles forward, granting the pass-GO bonus on wrap.
 export const movePlayer = (state: GameState, playerId: string, steps: number): void => {
@@ -20,7 +20,6 @@ export const movePlayer = (state: GameState, playerId: string, steps: number): v
   } else {
     player.currentTile = from + steps - 40;
     player.accountBalance += START_BONUS;
-    state.turnInfo.passedStart = true;
     // `price` is extra for the client's effects; the log text doesn't use it.
     sendToLog(state, 'log.passedStart', { name: player.name, price: START_BONUS });
   }

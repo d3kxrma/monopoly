@@ -4,8 +4,15 @@ import {
   rollDice,
   handleRoll,
   handleJailRoll,
+  hasPendingBlockers,
+  resolveIncomeTax,
+  payDebt,
+  resolveBankruptcy,
+  resolveMortgageDecision,
+  determineStartingOrder,
 } from '../game';
-import { getRoom } from '../rooms';
+import { getRoom, MIN_PLAYERS_TO_START } from '../rooms';
+import { drainAuctionQueue } from './auction';
 import { reject, type AppServer, type AppSocket } from './types';
 
 export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
@@ -14,40 +21,42 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    // Only once, and only by a seated player: a restart would skip someone's turn.
     if (state.boardState.gameStarted || !state.players[socket.data.playerId]) return;
     if (state.boardState.players[0] !== socket.data.playerId) {
       reject(socket, 'rejected.hostOnly');
       return;
     }
+    if (state.boardState.players.length < MIN_PLAYERS_TO_START) {
+      reject(socket, 'rejected.needMorePlayers');
+      return;
+    }
     state.boardState.gameStarted = true;
     sendToLog(state, 'log.gameStarted');
-    nextTurn(state);
+    determineStartingOrder(state);
     io.to(room.id).emit('update', state);
   });
 
-  // Roll the dice (server-authoritative). The server generates the dice, moves
-  // the player, and resolves the landed tile — the client only asks to roll.
+  // Roll the dice (server-authoritative).
   socket.on('roll dice', () => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
     const id = socket.data.playerId;
     const player = state.players[id];
-    // Authority guards: game running, sender's turn, and not already rolled.
     if (!player) return;
     if (!state.boardState.gameStarted) { reject(socket, 'rejected.notStarted'); return; }
+    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
+    if (hasPendingBlockers(state)) { reject(socket, 'rejected.resolvePending'); return; }
     if (state.boardState.currentPlayer.id !== id) { reject(socket, 'rejected.notYourTurn'); return; }
     if (state.boardState.currentPlayer.hasMoved) { reject(socket, 'rejected.alreadyRolled'); return; }
 
     const dice = rollDice();
-    if (player.isJail) handleJailRoll(state, id, dice, room.pack);
-    else handleRoll(state, id, dice, room.pack);
+    if (player.isJail) handleJailRoll(state, id, dice, room.pack, { decks: room.decks });
+    else handleRoll(state, id, dice, room.pack, { decks: room.decks });
     io.to(room.id).emit('update', state);
   });
 
-  // Buy the property the player is standing on. Only the current player may buy,
-  // only on a tile flagged buyable this turn, and only if they can afford it.
+  // Buy the property the player is standing on.
   socket.on('buy property', () => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
@@ -70,8 +79,66 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
       houses: 0,
       mortgaged: false,
     };
+    state.turnInfo.canBuyProp = false;
     sendToLog(state, 'log.bought', { name, tile: currentTile });
     nextTurn(state);
     io.to(room.id).emit('update', state);
+  });
+
+  // Income Tax choice: flat $200 vs 10% of total net worth.
+  socket.on('choose income tax', (choice) => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    if (choice !== 'flat' && choice !== 'percent') {
+      reject(socket, 'rejected.badAmount');
+      return;
+    }
+    const err = resolveIncomeTax(room.state, socket.data.playerId, choice, room.pack);
+    if (err) { reject(socket, err); return; }
+    io.to(room.id).emit('update', room.state);
+  });
+
+  // Settle a pending debt once the debtor has raised enough cash.
+  socket.on('pay debt', () => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    const err = payDebt(state, socket.data.playerId);
+    if (err) { reject(socket, err); return; }
+    if (!hasPendingBlockers(state) && state.boardState.currentPlayer.hasMoved) {
+      nextTurn(state);
+    }
+    io.to(room.id).emit('update', state);
+  });
+
+  // Declare bankruptcy to settle an unpayable debt (or voluntarily resign).
+  socket.on('declare bankruptcy', () => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    const id = socket.data.playerId;
+    if (!state.players[id] || state.boardState.winner) return;
+    const hasDebt = state.boardState.pendingDebts?.some((d) => d.debtorId === id);
+    if (!hasDebt && state.boardState.currentPlayer.id !== id) {
+      reject(socket, 'rejected.notYourTurn');
+      return;
+    }
+    resolveBankruptcy(state, id, room.pack, room.decks);
+    if (drainAuctionQueue(io, room)) return;
+    io.to(room.id).emit('update', state);
+  });
+
+  // Resolve a newly acquired mortgaged property (lift now vs pay 10% fee).
+  socket.on('resolve mortgaged transfer', (tileID, liftNow) => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const err = resolveMortgageDecision(
+      room.state,
+      socket.data.playerId,
+      Number(tileID),
+      Boolean(liftNow),
+    );
+    if (err) { reject(socket, err); return; }
+    io.to(room.id).emit('update', room.state);
   });
 }

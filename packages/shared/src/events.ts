@@ -5,11 +5,8 @@
 import type {
   GameState,
   JoinedInfo,
-  SaleInfo,
-  OfferInfo,
-  OfferOnProp,
-  OfferResult,
-  Offer,
+  TradeProposalInput,
+  TradeResult,
 } from './types';
 
 export interface ServerToClientEvents {
@@ -18,9 +15,8 @@ export interface ServerToClientEvents {
   // of the reason (client: src/i18n/uk.ts).
   'join error': (reason: string) => void;
   update: (state: GameState) => void;
-  'offer on prop': (info: OfferOnProp) => void;
-  'offer declined': (info: OfferResult) => void;
-  'offer accepted': (info: OfferResult) => void;
+  'trade declined': (info: TradeResult) => void;
+  'trade accepted': (info: TradeResult) => void;
   // Sent only to a player whose action was refused: the key of the reason
   // (client: src/i18n/uk.ts). Older clients just ignore it.
   rejected: (reason: string) => void;
@@ -28,7 +24,7 @@ export interface ServerToClientEvents {
 
 export interface ClientToServerEvents {
   'new player': (name: string, roomId: string, playerToken: string, avatar?: string, packName?: string) => void;
-  'start game': (payload: string) => void;
+  'start game': (payload?: string) => void;
   // Lobby controls (before game start): host can kick a player; any seated player can switch to spectator.
   'kick player': (targetId: string) => void;
   'become spectator': () => void;
@@ -36,13 +32,19 @@ export interface ClientToServerEvents {
   // The server rolls the dice, moves the player, and resolves the tile it lands
   // on — clients no longer generate dice or drive movement (anti-cheat).
   'roll dice': () => void;
-  'buy property': (payload: boolean) => void;
-  'put on open market': (saleInfo: SaleInfo) => void;
-  'make offer': (offerInfo: OfferInfo) => void;
-  'accept offer': (offer: Offer) => void;
-  'decline offer': (offer: Offer) => void;
-  'make sale': (item: string) => void;
-  'remove sale': (item: string) => void;
+  'buy property': (payload?: boolean) => void;
+  // Income Tax choice (flat $200 vs 10% of total worth).
+  'choose income tax': (choice: 'flat' | 'percent') => void;
+  // Player-to-player multi-asset trading (properties, cash, Get Out of Jail Free cards).
+  'propose trade': (proposal: TradeProposalInput) => void;
+  'accept trade': (tradeId: string) => void;
+  'decline trade': (tradeId: string) => void;
+  'cancel trade': (tradeId: string) => void;
+  // Mortgaged property transfer decision (lift now vs pay 10% fee and keep mortgaged).
+  'resolve mortgaged transfer': (tileID: number, liftNow: boolean) => void;
+  // Debt settlement (pay once funds are raised, or declare bankruptcy).
+  'pay debt': () => void;
+  'declare bankruptcy': () => void;
   // Building / mortgaging (property owner only).
   'build house': (tileID: number) => void;
   'sell house': (tileID: number) => void;

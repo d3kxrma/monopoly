@@ -32,8 +32,21 @@
   },
   {
     "id": "chance.repairs",
-    "text": "Make general repairs on all your property. Pay {money:75}.",
-    "penalty": 75
+    "text": "Make general repairs on all your property. Pay {money:25} per house and {money:100} per hotel.",
+    "payPerHouse": 25,
+    "payPerHotel": 100
+  },
+  {
+    "id": "chance.nearestRailroad",
+    "text": "Advance to the nearest Railroad. If owned, pay the owner twice the normal rent.",
+    "moveToNearest": "railroad",
+    "rentMultiplier": 2
+  },
+  {
+    "id": "chance.nearestUtility",
+    "text": "Advance to the nearest Utility. If owned, throw dice and pay the owner 10 times the amount thrown.",
+    "moveToNearest": "company",
+    "rentMultiplier": 10
   },
   {
     "id": "chance.speedingFine",

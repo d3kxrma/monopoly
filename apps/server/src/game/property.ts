@@ -1,5 +1,6 @@
 import {
   defaultPack,
+  mortgageInterest,
   unmortgageCost,
   type GameState,
   type LoadedPack,
@@ -18,6 +19,46 @@ export const ownsFullGroup = (
   return group.every((tileIndex) => state.boardState.ownedProps[tileIndex]?.id === ownerId);
 };
 
+// True when any tile in `tileID`'s colour group currently has houses or a hotel.
+// Classic rules forbid mortgaging or selling any property in a group until all
+// buildings on that entire colour group have been sold back to the Bank.
+export const groupHasBuildings = (
+  state: GameState,
+  tileID: number,
+  pack: LoadedPack = defaultPack,
+): boolean => {
+  const tile = pack.tiles[tileID];
+  if (!tile) return false;
+  if (tile.tileType === 'normal' && tile.color) {
+    const group = pack.colorGroups[tile.color] ?? [tileID];
+    return group.some((t) => (state.boardState.ownedProps[t]?.houses ?? 0) > 0);
+  }
+  return (state.boardState.ownedProps[tileID]?.houses ?? 0) > 0;
+};
+
+// Total worth of a player for the 10% Income Tax option:
+// cash on hand + printed prices of all owned properties (mortgaged & unmortgaged)
+// + purchase cost of all buildings (1 hotel = 5 houses = 5 * houseCost).
+export const calculateNetWorth = (
+  state: GameState,
+  playerId: string,
+  pack: LoadedPack = defaultPack,
+): number => {
+  const player = state.players[playerId];
+  if (!player) return 0;
+  let total = Math.max(0, player.accountBalance);
+  Object.entries(state.boardState.ownedProps).forEach(([rawIndex, owned]) => {
+    if (owned.id !== playerId) return;
+    const tile = pack.tiles[Number(rawIndex)];
+    if (!tile) return;
+    total += tile.price ?? 0;
+    if (owned.houses > 0 && tile.houseCost) {
+      total += owned.houses * tile.houseCost;
+    }
+  });
+  return total;
+};
+
 // Rent owed for landing on an owned street: nothing if mortgaged, the house-tier
 // rent when built up, double the base rent for an unbuilt monopoly, else base.
 export const streetRent = (
@@ -34,8 +75,34 @@ export const streetRent = (
   return base;
 };
 
+// Enqueue the mandatory 10% interest decision when a player acquires a mortgaged
+// property (via trade or creditor inheritance on bankruptcy).
+export const enqueueMortgageDecision = (
+  state: GameState,
+  playerId: string,
+  tileID: number,
+  pack: LoadedPack = defaultPack,
+): void => {
+  const owned = state.boardState.ownedProps[tileID];
+  const tile = pack.tiles[tileID];
+  if (!owned || !owned.mortgaged || !tile?.price) return;
+  if (!state.boardState.pendingMortgageDecisions) {
+    state.boardState.pendingMortgageDecisions = [];
+  }
+  const mortgageValue = Math.floor(tile.price / 2);
+  const interest = mortgageInterest(tile.price);
+  const unmortgageTotal = unmortgageCost(tile.price);
+  state.boardState.pendingMortgageDecisions.push({
+    playerId,
+    tileID,
+    mortgageValue,
+    interest,
+    unmortgageTotal,
+  });
+};
+
 // The building / mortgage actions below return the key of the reason (client:
-// src/i18n/uk.ts) when they refuse, so the player can be told why; nothing when
+// locales/*.json) when they refuse, so the player can be told why; nothing when
 // they went through or the refusal is already in the log.
 
 // Build one house (or a hotel at level 5) on a monopolised street, respecting the
@@ -93,7 +160,8 @@ export const sellHouse = (
   return undefined;
 };
 
-// Mortgage a property for half its price. Only allowed with no houses on it.
+// Mortgage a property for half its price. Allowed only when NO property in its
+// colour group has houses or a hotel.
 export const mortgageProperty = (
   state: GameState,
   playerId: string,
@@ -105,7 +173,7 @@ export const mortgageProperty = (
   const player = state.players[playerId];
   if (!player || !owned || owned.id !== playerId) return 'rejected.notYours';
   if (owned.mortgaged) return 'rejected.alreadyMortgaged';
-  if (owned.houses > 0) return 'rejected.sellHousesFirst';
+  if (groupHasBuildings(state, tileID, pack)) return 'rejected.sellHousesFirst';
   const value = Math.floor((tile.price ?? 0) / 2);
   if (value <= 0) return 'rejected.notYours';
   owned.mortgaged = true;

@@ -300,9 +300,46 @@ describe('lobby disconnect and spectator mode', () => {
     expect(roomEmit).toHaveBeenCalledWith('join error', 'error.kicked');
     expect(socketsLeave).toHaveBeenCalledWith(roomId);
 
-    // Host starts game
+    // Host cannot start with only 1 player seated (classic rule: 2-8 players)
+    host.handlers['start game']('');
+    expect(host.emit).toHaveBeenCalledWith('rejected', 'rejected.needMorePlayers');
+    expect(room.state.boardState.gameStarted).toBe(false);
+
+    // Second player joins, now host can start game
+    const guest2 = makeSocket('s3');
+    registerPlayerHandlers(io, guest2.socket);
+    guest2.handlers['new player']('Тарас', roomId, '');
     host.handlers['start game']('');
     expect(room.state.boardState.gameStarted).toBe(true);
+  });
+
+  it('caps seated players at 8 and admits the 9th joiner as a spectator', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-MAX-PLAYERS';
+    createdRooms.push(roomId);
+
+    for (let i = 1; i <= 8; i += 1) {
+      const s = makeSocket(`p${i}`);
+      registerPlayerHandlers(io, s.socket);
+      s.handlers['new player'](`Гравець ${i}`, roomId, '');
+    }
+
+    const room = getRoom(roomId)!;
+    expect(Object.keys(room.state.players)).toHaveLength(8);
+    // All 8 players got unique non-grey colors
+    const colors = new Set(Object.values(room.state.players).map((p) => p.color));
+    expect(colors.size).toBe(8);
+    expect(colors.has('grey')).toBe(false);
+
+    // 9th user joins as spectator automatically
+    const ninth = makeSocket('p9');
+    registerPlayerHandlers(io, ninth.socket);
+    ninth.handlers['new player']('Глядач', roomId, '');
+
+    expect(Object.keys(room.state.players)).toHaveLength(8);
+    expect(room.state.players.p9).toBeUndefined();
+    const joinedCall = ninth.emit.mock.calls.find(([event]) => event === 'joined');
+    expect(joinedCall?.[1]).toMatchObject({ spectator: true, playerToken: '' });
   });
 
   it('lets a seated player become a spectator in the lobby and hands host to the next player', () => {

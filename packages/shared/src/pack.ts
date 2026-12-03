@@ -119,6 +119,9 @@ const validateTiles = (rawTiles: unknown, errors: string[]): Tile[] => {
     if (raw.houseCost !== undefined && !isPositiveNumber(raw.houseCost)) {
       errors.push(`${prefix}.houseCost must be a positive number`);
     }
+    if (raw.taxPercent !== undefined && !isPositiveNumber(raw.taxPercent)) {
+      errors.push(`${prefix}.taxPercent must be a positive number`);
+    }
     if (raw.rentTiers !== undefined) {
       if (
         !Array.isArray(raw.rentTiers)
@@ -173,6 +176,7 @@ const validateTiles = (rawTiles: unknown, errors: string[]): Tile[] => {
       ...(raw.rent !== undefined ? { rent: raw.rent as number } : {}),
       ...(raw.rentTiers !== undefined ? { rentTiers: raw.rentTiers as number[] } : {}),
       ...(raw.houseCost !== undefined ? { houseCost: raw.houseCost as number } : {}),
+      ...(raw.taxPercent !== undefined ? { taxPercent: raw.taxPercent as number } : {}),
       tileType: tileType as TileType,
       streetName: plainLocalizedText(name, nameKey ?? tileType),
     });
@@ -257,6 +261,12 @@ const validateCards = (rawCards: unknown, fileName: string, errors: string[]): G
     if (raw.getOutOfJailFree !== undefined && typeof raw.getOutOfJailFree !== 'boolean') {
       errors.push(`${prefix}.getOutOfJailFree must be a boolean`);
     }
+    if (raw.moveToNearest !== undefined && raw.moveToNearest !== 'railroad' && raw.moveToNearest !== 'company') {
+      errors.push(`${prefix}.moveToNearest must be "railroad" or "company"`);
+    }
+    if (raw.rentMultiplier !== undefined && !isPositiveNumber(raw.rentMultiplier)) {
+      errors.push(`${prefix}.rentMultiplier must be a positive number`);
+    }
 
     const text = raw.text as LocalizedText;
     const id = raw.id as string | undefined;
@@ -273,6 +283,8 @@ const validateCards = (rawCards: unknown, fileName: string, errors: string[]): G
       ...(raw.collectFromEachPlayer !== undefined ? { collectFromEachPlayer: raw.collectFromEachPlayer as number } : {}),
       ...(raw.payEachPlayer !== undefined ? { payEachPlayer: raw.payEachPlayer as number } : {}),
       ...(raw.getOutOfJailFree !== undefined ? { getOutOfJailFree: raw.getOutOfJailFree as boolean } : {}),
+      ...(raw.moveToNearest !== undefined ? { moveToNearest: raw.moveToNearest as 'railroad' | 'company' } : {}),
+      ...(raw.rentMultiplier !== undefined ? { rentMultiplier: raw.rentMultiplier as number } : {}),
       ...(raw.payPerHouse !== undefined ? { payPerHouse: raw.payPerHouse as number } : {}),
       ...(raw.payPerHotel !== undefined ? { payPerHotel: raw.payPerHotel as number } : {}),
     });

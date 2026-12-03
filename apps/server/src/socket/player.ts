@@ -5,6 +5,7 @@ import {
   deleteRoomAvatar,
   getOrCreateRoom,
   getRoom,
+  MAX_PLAYERS,
   normalizeRoomId,
   parseAvatarDataUrl,
   saveRoomAvatar,
@@ -89,7 +90,8 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
     const { id } = socket;
     socket.data.playerName = newName;
     let playerToken = '';
-    const spectator = state.boardState.gameStarted;
+    const roomFull = Object.keys(state.players).length >= MAX_PLAYERS;
+    const spectator = state.boardState.gameStarted || roomFull;
     if (!spectator) {
       const avatar = uploadedAvatar ? saveRoomAvatar(room, uploadedAvatar) : undefined;
       state.players[id] = {
@@ -106,8 +108,10 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
       room.tokens.set(playerToken, id);
       sendToLog(state, 'log.joined', { name: newName, color: state.players[id].color });
       state.boardState.players = Object.keys(state.players);
-    } else {
+    } else if (state.boardState.gameStarted) {
       sendToLog(state, 'log.alreadyStarted', { name: newName });
+    } else {
+      sendToLog(state, 'log.roomFullSpectator', { name: newName });
     }
     socket.emit('joined', {
       playerId: id, playerToken, roomId, spectator, pack,

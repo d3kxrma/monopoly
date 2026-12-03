@@ -38,6 +38,8 @@ export interface Tile {
   rentTiers?: number[];
   // Cost of one house/hotel on this tile's colour group.
   houseCost?: number;
+  // Optional percentage-of-net-worth tax alternative (e.g. 10 for Income Tax).
+  taxPercent?: number;
 }
 
 // A Chance / Community Chest card. Every field except `message` is an optional
@@ -67,6 +69,10 @@ export interface GameCard {
   payEachPlayer?: number;
   // Grant a "Get out of jail free" card the player can keep and use later.
   getOutOfJailFree?: boolean;
+  // Move to the next tile of this type ahead on the board (passing GO awards $200).
+  moveToNearest?: 'railroad' | 'company';
+  // Override rent multiplier when landing via this card (e.g. 2 for double railroad rent, 10 for utility roll).
+  rentMultiplier?: number;
   // Pay this amount per house / per hotel owned (property repairs card).
   payPerHouse?: number;
   payPerHotel?: number;
@@ -81,6 +87,8 @@ export interface Player {
   jailRounds: number;
   // Number of "Get out of jail free" cards the player is holding.
   getOutOfJailCards: number;
+  // Originating decks for each held "Get out of jail free" card, so they return to the right deck.
+  getOutOfJailCardDecks?: ('chance' | 'chest')[];
   // When the player went offline (ms timestamp); absent while they're connected.
   disconnectedAt?: number;
   // Relative URL of the player's uploaded avatar image, if any.
@@ -127,11 +135,47 @@ export interface OwnedProp {
   mortgaged: boolean;
 }
 
-export interface OpenMarketEntry {
-  seller: string;
-  price: number;
-  sellerName: string;
-  tileName: string;
+export interface PendingDebt {
+  debtorId: string;
+  creditorId: string | 'bank';
+  amount: number;
+  reason: string;
+}
+
+export interface PendingMortgageDecision {
+  playerId: string;
+  tileID: number;
+  mortgageValue: number;
+  interest: number;
+  unmortgageTotal: number;
+}
+
+export interface TradeSide {
+  properties: number[];
+  cash: number;
+  jailCards: number;
+}
+
+export interface TradeProposalInput {
+  toPlayerId: string;
+  offer: TradeSide;
+  request: TradeSide;
+}
+
+export interface TradeProposal {
+  id: string;
+  fromPlayerId: string;
+  fromPlayerName: string;
+  toPlayerId: string;
+  toPlayerName: string;
+  offer: TradeSide;
+  request: TradeSide;
+  expiresAt: number;
+}
+
+export interface TradeResult {
+  tradeId: string;
+  otherPlayerName: string;
 }
 
 // A single die's pip value, 1-6 (0 before the first roll). The client renders
@@ -152,8 +196,8 @@ export interface TurnInfo {
   canBuyProp?: boolean;
   // Doubles rolled in a row this turn; above zero, the player rolls again.
   doubles?: number;
-  // True if the current roll already granted the pass-GO bonus this turn.
-  passedStart?: boolean;
+  // True when the current player landed on Income Tax and must choose flat vs 10%.
+  pendingTaxChoice?: boolean;
 }
 
 // A live auction for a property the current player declined to buy. Any active
@@ -189,11 +233,18 @@ export interface BoardState {
   logs: LogEntry[];
   diceValue: DiceValue;
   ownedProps: Record<number, OwnedProp>;
-  openMarket: Record<number, OpenMarketEntry>;
   // Set once a single player remains; drives the win screen.
   winner: FinishedPlayer | null;
   // The live property auction, or null when none is running.
   auction: Auction | null;
+  // Queued property tile indices waiting to be auctioned by the Bank (e.g. after Bank bankruptcy).
+  auctionQueue?: number[];
+  // Active debts that must be paid or settled via bankruptcy before the turn can continue.
+  pendingDebts?: PendingDebt[];
+  // Mortgaged properties newly acquired that require a lift-now vs 10%-fee decision.
+  pendingMortgageDecisions?: PendingMortgageDecision[];
+  // Active player-to-player trade proposals awaiting a response.
+  pendingTrades?: TradeProposal[];
 }
 
 export interface GameState {
@@ -203,39 +254,4 @@ export interface GameState {
   loaded: boolean;
 }
 
-// ---- Trade / open-market payloads ----
-
-// Sent by the client when listing a property on the open market.
-export interface SaleInfo {
-  tileID: number;
-  playerId: string;
-  price: number;
-}
-
-// Sent by the client when making a private offer for a property.
-export interface OfferInfo {
-  tileID: number;
-  playerId: string;
-  price: number;
-}
-
-// Sent by the server to a property owner when someone offers to buy it.
-export interface OfferOnProp extends OfferInfo {
-  buyerName: string;
-  tileName: string;
-}
-
-// Sent back to the offering player when the owner accepts/declines.
-export interface OfferResult {
-  tileID: number;
-  price: number;
-  ownerName: string;
-}
-
-// The offer object the owner acts on (accept/decline).
-export interface Offer {
-  tileID: number;
-  playerId: string;
-  price: number;
-  tileName: string;
-}
+// ---- Trade payloads are defined above (TradeSide, TradeProposal, TradeProposalInput, TradeResult) ----

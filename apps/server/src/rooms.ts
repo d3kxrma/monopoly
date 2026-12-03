@@ -1,15 +1,10 @@
 import { randomUUID } from 'crypto';
 import type { GameState, LoadedPack } from '@monopoly/shared';
+import { createDecks, type GameDecks } from './game';
 import { resolvePack } from './packs';
 
-// A private offer its owner hasn't answered yet, as the buyer really made it.
-export interface PendingOffer {
-  tileID: number;
-  buyerId: string;
-  ownerId: string;
-  price: number;
-  expiresAt: number;
-}
+export const MAX_PLAYERS = 8;
+export const MIN_PLAYERS_TO_START = 2;
 
 export interface AvatarData {
   buffer: Buffer;
@@ -30,10 +25,10 @@ export interface Room {
   id: string;
   state: GameState;
   pack: LoadedPack;
+  decks: GameDecks;
   colors: string[];
   tokens: Map<string, string>;
   avatars: Map<string, AvatarData>;
-  offers: PendingOffer[];
   // Interval handle for a running property auction's countdown, if any.
   auctionTimer?: ReturnType<typeof setInterval>;
 }
@@ -41,6 +36,7 @@ export interface Room {
 const rooms = new Map<string, Room>();
 
 const freshColors = (): string[] => [
+  'purple',
   'black',
   'white',
   'orange',
@@ -59,9 +55,12 @@ const freshState = (): GameState => ({
     logs: [],
     diceValue: { dice1: 0, dice2: 0 },
     ownedProps: {},
-    openMarket: {},
     winner: null,
     auction: null,
+    auctionQueue: [],
+    pendingDebts: [],
+    pendingMortgageDecisions: [],
+    pendingTrades: [],
   },
   players: {},
   turnInfo: {},
@@ -81,14 +80,15 @@ export const normalizeRoomId = (raw: unknown): string => {
 export const getOrCreateRoom = (id: string, packName?: string): Room => {
   let room = rooms.get(id);
   if (!room) {
+    const pack = resolvePack(packName);
     room = {
       id,
       state: freshState(),
-      pack: resolvePack(packName),
+      pack,
+      decks: createDecks(pack),
       colors: freshColors(),
       tokens: new Map(),
       avatars: new Map(),
-      offers: [],
     };
     rooms.set(id, room);
   }

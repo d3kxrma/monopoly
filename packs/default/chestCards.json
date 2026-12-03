@@ -71,6 +71,12 @@
     "reward": 100
   },
   {
+    "id": "chest.streetRepairs",
+    "text": "You are assessed for street repairs. Pay {money:40} per house and {money:115} per hotel.",
+    "payPerHouse": 40,
+    "payPerHotel": 115
+  },
+  {
     "id": "chest.getOutOfJail",
     "text": "Get out of jail free. Keep this card until needed.",
     "getOutOfJailFree": true

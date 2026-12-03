@@ -4,12 +4,24 @@ export {
   date, sanitizeName, sendToLog,
 } from './text';
 export {
-  checkBalance, checkWinner, eliminatePlayer, nextTurn,
+  hasPendingBlockers,
+  chargePlayer,
+  payDebt,
+  resolveMortgageDecision,
+  resolveBankruptcy,
+  checkBalance,
+  checkWinner,
+  eliminatePlayer,
+  determineStartingOrder,
+  nextTurn,
 } from './turn';
-export { rollDice, movePlayer } from './dice';
+export { rollDice, movePlayer, START_BONUS } from './dice';
 export {
   ownsFullGroup,
+  groupHasBuildings,
+  calculateNetWorth,
   streetRent,
+  enqueueMortgageDecision,
   buildHouse,
   sellHouse,
   mortgageProperty,
@@ -17,5 +29,19 @@ export {
 } from './property';
 export { startAuction, finalizeAuction } from './auction';
 export {
-  checkOwned, applyCard, resolveTile, handleRoll, handleJailRoll,
+  checkOwned,
+  applyCard,
+  resolveIncomeTax,
+  resolveTile,
+  handleRoll,
+  handleJailRoll,
+  type ResolveTileOptions,
 } from './tiles';
+export {
+  shuffleCards,
+  createDecks,
+  drawCard,
+  returnJailCardToDeck,
+  type DeckType,
+  type GameDecks,
+} from './decks';
