@@ -27,6 +27,13 @@ export interface BotMemory {
 // `avatars` holds uploaded player photos for this room and is cleared when the
 // room is deleted. Both live outside `state` so raw bytes and secrets are never
 // broadcast, as do the pending `offers`.
+export interface BotTurnState {
+  turnKey: string;
+  actionCount: number;
+  preRollBuilds: number;
+  buildDecision?: boolean;
+}
+
 export interface Room {
   id: string;
   state: GameState;
@@ -43,6 +50,8 @@ export interface Room {
   botTimers: Map<string, ReturnType<typeof setTimeout>>;
   // Per-bot trade cooldowns & rejected trade history.
   botMemory: Map<string, BotMemory>;
+  // Per-turn loop guard and pre-roll decision state for bots.
+  botTurnState?: BotTurnState;
   // When true (tests/simulations), bots act without animation/think delays.
   botInstantMode?: boolean;
 }
@@ -175,6 +184,7 @@ export const deleteRoom = (id: string): void => {
   }
   clearBotTimers(room);
   room.botMemory.clear();
+  room.botTurnState = undefined;
   room.avatars.clear();
   rooms.delete(id);
 };
@@ -188,6 +198,7 @@ export const resetRoomForLobby = (room: Room): void => {
   }
   clearBotTimers(room);
   room.botMemory.clear();
+  room.botTurnState = undefined;
   room.botWaitUntil = 0;
 
   const prevPlayers = room.state.players;

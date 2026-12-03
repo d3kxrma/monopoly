@@ -33,7 +33,7 @@ const isOfflineFor = (player: Player, minutes: number): boolean => (
 );
 
 export const isRoomEmpty = (io: AppServer, roomId: string): boolean => (
-  (io.sockets.adapter.rooms.get(roomId)?.size ?? 0) === 0
+  (io.sockets?.adapter?.rooms?.get(roomId)?.size ?? 0) === 0
 );
 
 // Immediately delete a finished room once no players or spectators remain connected.

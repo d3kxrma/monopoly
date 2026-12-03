@@ -15,6 +15,12 @@ import {
   logNewMonopolies,
 } from '../game';
 import { cancelBotTimer, type Room } from '../rooms';
+import {
+  CARD_FLIP_MS,
+  JUMP_MS,
+  estimateJailStayAnimationMs,
+  estimateMoveAnimationMs,
+} from '../bot/timing';
 import type { AppServer } from '../socket/types';
 import { drainAuctionQueue } from './auction';
 import { broadcastRoomUpdate } from './broadcast';
@@ -34,10 +40,31 @@ export const executeRollDice = (
   if (state.boardState.currentPlayer.id !== playerId) return 'rejected.notYourTurn';
   if (state.boardState.currentPlayer.hasMoved) return 'rejected.alreadyRolled';
 
+  const wasInJail = player.isJail;
+  const prevTile = player.currentTile;
+  const prevDoubles = state.turnInfo.doubles ?? 0;
   const dice = rollDice();
-  if (player.isJail) handleJailRoll(state, playerId, dice, room.pack, { decks: room.decks });
+  const wasThirdDouble = !wasInJail && dice.dice1 === dice.dice2 && prevDoubles === 2;
+  if (wasInJail) handleJailRoll(state, playerId, dice, room.pack, { decks: room.decks });
   else handleRoll(state, playerId, dice, room.pack, { decks: room.decks });
-  broadcastRoomUpdate(io, room);
+
+  const steps = dice.dice1 + dice.dice2;
+  let animMs: number;
+  if (wasInJail) {
+    animMs = player.isJail || player.currentTile === prevTile
+      ? estimateJailStayAnimationMs()
+      : estimateMoveAnimationMs(steps, false);
+  } else if (wasThirdDouble) {
+    // 3rd double jumps straight to Jail without walking.
+    animMs = estimateMoveAnimationMs(0, true);
+  } else if (player.isJail) {
+    // Landing on Go To Jail (tile 30) walks `steps` tiles first, then jumps to Jail.
+    animMs = estimateMoveAnimationMs(steps, false) + JUMP_MS;
+  } else {
+    animMs = estimateMoveAnimationMs(steps, false);
+  }
+
+  broadcastRoomUpdate(io, room, animMs);
   return undefined;
 };
 
@@ -84,7 +111,7 @@ export const executeDrawCard = (
   const { state } = room;
   const err = drawPendingCard(state, playerId, room.pack, { decks: room.decks });
   if (err) return err;
-  broadcastRoomUpdate(io, room);
+  broadcastRoomUpdate(io, room, CARD_FLIP_MS);
   return undefined;
 };
 
@@ -95,9 +122,20 @@ export const executeApplyCard = (
   playerId: string,
 ): string | undefined => {
   const { state } = room;
+  const pendingCard = state.turnInfo.pendingCardApply?.card;
+  const prevTile = state.players[playerId]?.currentTile;
   const err = applyPendingCard(state, playerId, room.pack, { decks: room.decks });
   if (err) return err;
-  broadcastRoomUpdate(io, room);
+  const nextTile = state.players[playerId]?.currentTile;
+  let animMs = 0;
+  if (prevTile !== undefined && nextTile !== undefined && nextTile !== prevTile) {
+    if (typeof pendingCard?.moveBy === 'number' && !pendingCard.goToJail) {
+      animMs = estimateMoveAnimationMs(Math.abs(pendingCard.moveBy), false);
+    } else {
+      animMs = estimateMoveAnimationMs(0, true);
+    }
+  }
+  broadcastRoomUpdate(io, room, animMs);
   return undefined;
 };
 
