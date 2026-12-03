@@ -44,8 +44,9 @@ export interface ClientToServerEvents {
   'buy property': (payload?: boolean) => void;
   // Income Tax choice (flat $200 vs 10% of total worth).
   'choose income tax': (choice: 'flat' | 'percent') => void;
-  // Draw and apply a pending Chance / Community Chest card.
+  // Draw a pending Chance / Community Chest card (reveals text first), then apply its effect on acceptance.
   'draw card': () => void;
+  'apply card': () => void;
   // Player-to-player multi-asset trading (properties, cash, Get Out of Jail Free cards).
   'propose trade': (proposal: TradeProposalInput) => void;
   'accept trade': (tradeId: string) => void;

@@ -71,13 +71,16 @@ export default function CardReveal({
   const pendingDraw = state.loaded && tokenArrived && state.turnInfo.pendingCardDraw?.playerId === playerId
     ? state.turnInfo.pendingCardDraw
     : null;
+  const pendingApply = state.loaded && tokensSettled && state.turnInfo.pendingCardApply?.playerId === playerId
+    ? state.turnInfo.pendingCardApply
+    : null;
   const boardCenterSlot = typeof document !== 'undefined'
     ? document.getElementById('board-notifications-center')
     : null;
 
   const revealCard = (
     <AnimatePresence>
-      {!pendingDraw && shown
+      {!pendingDraw && !pendingApply && shown
         ? (
           <motion.div
             key="card-reveal"
@@ -126,6 +129,36 @@ export default function CardReveal({
                     onClick={() => socketFunctions.drawCard()}
                   >
                     {t('cardDraw.btn')}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )
+          : null}
+        {pendingApply
+          ? (
+            <motion.div key="card-apply-prompt" className="modal__overlay" {...backdropMotion}>
+              <motion.div
+                className={`modal__card${flip ? ' card--glow' : ''}`}
+                role="dialog"
+                aria-label={t(pendingApply.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
+                {...cardMotion}
+              >
+                <h2 className="modal__title">
+                  <Icon name={pendingApply.deckType === 'chance' ? 'chance' : 'chest'} />
+                  {t(pendingApply.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
+                </h2>
+                <p className="modal__text">{cardText(pendingApply.card.id ?? pendingApply.card.message)}</p>
+                {pendingApply.card.task
+                  ? <p className="card__task" title={t('cardReveal.task')}>{pendingApply.card.task}</p>
+                  : null}
+                <div className="modal__actions">
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--big"
+                    onClick={() => socketFunctions.applyCard()}
+                  >
+                    {t('cardApply.btn')}
                   </button>
                 </div>
               </motion.div>

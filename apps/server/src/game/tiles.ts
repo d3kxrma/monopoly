@@ -313,8 +313,9 @@ export const resolveTile = (
   }
 };
 
-// Draw and apply the pending Chance / Community Chest card for `playerId`.
-export const resolvePendingCardDraw = (
+// Step 1: Draw the pending Chance / Community Chest card and expose its text in
+// `turnInfo.pendingCardApply` without applying its effect yet.
+export const drawPendingCard = (
   state: GameState,
   playerId: string,
   pack: LoadedPack = defaultPack,
@@ -327,7 +328,6 @@ export const resolvePendingCardDraw = (
   if (!player) return 'rejected.noCardDraw';
 
   const { deckType } = pending;
-  const originTile = player.currentTile;
   state.turnInfo.pendingCardDraw = undefined;
 
   const card = options.decks
@@ -336,6 +336,32 @@ export const resolvePendingCardDraw = (
         const deck = deckType === 'chance' ? pack.chanceCards : pack.chestCards;
         return deck[Math.floor(Math.random() * deck.length)];
       })();
+
+  state.turnInfo.pendingCardApply = {
+    playerId,
+    deckType,
+    card,
+  };
+  return undefined;
+};
+
+// Step 2: Apply the previously drawn Chance / Community Chest card after the
+// active player accepts it, then resolve any destination tile or advance the turn.
+export const applyPendingCard = (
+  state: GameState,
+  playerId: string,
+  pack: LoadedPack = defaultPack,
+  options: ResolveTileOptions = {},
+): string | undefined => {
+  const pending = state.turnInfo.pendingCardApply;
+  if (!pending) return 'rejected.noCardApply';
+  if (pending.playerId !== playerId) return 'rejected.notYourTurn';
+  const player = state.players[playerId];
+  if (!player) return 'rejected.noCardApply';
+
+  const { deckType, card } = pending;
+  const originTile = player.currentTile;
+  state.turnInfo.pendingCardApply = undefined;
 
   applyCard(state, playerId, card, pack, deckType);
 
@@ -349,6 +375,19 @@ export const resolvePendingCardDraw = (
     nextTurn(state);
   }
   return undefined;
+};
+
+// Convenience helper that draws and immediately applies a pending card (used by
+// offline auto-resolution and legacy single-step tests).
+export const resolvePendingCardDraw = (
+  state: GameState,
+  playerId: string,
+  pack: LoadedPack = defaultPack,
+  options: ResolveTileOptions = {},
+): string | undefined => {
+  const drawErr = drawPendingCard(state, playerId, pack, options);
+  if (drawErr) return drawErr;
+  return applyPendingCard(state, playerId, pack, options);
 };
 
 // Resolve a normal roll: move and resolve the landed tile. A double earns another

@@ -28,6 +28,7 @@ const socketFunctions: SocketFunctions = {
   buyProperty: () => socket.emit('buy property', true),
   chooseIncomeTax: (choice) => socket.emit('choose income tax', choice),
   drawCard: () => socket.emit('draw card'),
+  applyCard: () => socket.emit('apply card'),
   sendChat: (message) => socket.emit('send chat', message),
   proposeTrade: (proposal) => socket.emit('propose trade', proposal),
   acceptTrade: (tradeId) => socket.emit('accept trade', tradeId),

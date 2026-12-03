@@ -205,6 +205,12 @@ export interface TurnInfo {
     playerId: string;
     deckType: 'chance' | 'chest';
   };
+  // Set after a card has been drawn so players can read its text before the active player applies its effect.
+  pendingCardApply?: {
+    playerId: string;
+    deckType: 'chance' | 'chest';
+    card: GameCard;
+  };
 }
 
 // A live auction for a property the current player declined to buy. Any active

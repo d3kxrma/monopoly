@@ -1,5 +1,6 @@
 import type { Player } from '@monopoly/shared';
 import {
+  applyPendingCard,
   eliminatePlayer,
   hasPendingBlockers,
   nextTurn,
@@ -86,12 +87,20 @@ export function checkOfflineRooms(io: AppServer): void {
       return;
     }
 
-    // Auto-draw a pending Chance/Chest card for an offline player so the game cannot stall.
+    // Auto-draw/apply a pending Chance/Chest card for an offline player so the game cannot stall.
     const pendingDraw = state.turnInfo.pendingCardDraw;
     if (pendingDraw) {
       const pendingPlayer = state.players[pendingDraw.playerId];
       if (pendingPlayer && isOfflineFor(pendingPlayer, SKIP_TURN_AFTER_MINUTES)) {
         resolvePendingCardDraw(state, pendingDraw.playerId, room.pack, { decks: room.decks });
+        changed = true;
+      }
+    }
+    const pendingApply = state.turnInfo.pendingCardApply;
+    if (pendingApply) {
+      const pendingPlayer = state.players[pendingApply.playerId];
+      if (pendingPlayer && isOfflineFor(pendingPlayer, SKIP_TURN_AFTER_MINUTES)) {
+        applyPendingCard(state, pendingApply.playerId, room.pack, { decks: room.decks });
         changed = true;
       }
     }

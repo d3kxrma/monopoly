@@ -41,6 +41,8 @@ export {
   applyCard,
   resolveIncomeTax,
   resolveTile,
+  drawPendingCard,
+  applyPendingCard,
   resolvePendingCardDraw,
   handleRoll,
   handleJailRoll,

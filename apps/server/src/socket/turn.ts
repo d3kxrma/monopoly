@@ -8,7 +8,8 @@ import {
   handleJailRoll,
   hasPendingBlockers,
   resolveIncomeTax,
-  resolvePendingCardDraw,
+  drawPendingCard,
+  applyPendingCard,
   payDebt,
   resolveBankruptcy,
   resolveMortgageDecision,
@@ -112,12 +113,22 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
     io.to(room.id).emit('update', state);
   });
 
-  // Draw and apply a pending Chance / Community Chest card.
+  // Step 1: Draw a pending Chance / Community Chest card and reveal its text.
   socket.on('draw card', () => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
-    const err = resolvePendingCardDraw(state, socket.data.playerId, room.pack, { decks: room.decks });
+    const err = drawPendingCard(state, socket.data.playerId, room.pack, { decks: room.decks });
+    if (err) { reject(socket, err); return; }
+    io.to(room.id).emit('update', state);
+  });
+
+  // Step 2: Apply the revealed Chance / Community Chest card after the player accepts it.
+  socket.on('apply card', () => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    const err = applyPendingCard(state, socket.data.playerId, room.pack, { decks: room.decks });
     if (err) { reject(socket, err); return; }
     io.to(room.id).emit('update', state);
   });

@@ -159,6 +159,7 @@
     "cardDraw.titleChest": "Community Chest",
     "cardDraw.hint": "Click to draw and reveal your card.",
     "cardDraw.btn": "Draw card",
+    "cardApply.btn": "Accept",
 
     "market.title": "Open market",
     "market.seller": "Seller: {name}",
@@ -325,6 +326,7 @@
     "rejected.resolvePending": "Resolve pending actions (debt, tax, mortgage fee, or auction) first.",
     "rejected.noTaxChoice": "There is no pending Income Tax choice.",
     "rejected.noCardDraw": "There is no pending card to draw.",
+    "rejected.noCardApply": "There is no drawn card awaiting acceptance.",
     "rejected.noDebt": "You have no pending debt to pay.",
     "rejected.noMortgageDecision": "No mortgaged property transfer is awaiting a decision.",
     "rejected.invalidTrade": "Invalid trade partner.",

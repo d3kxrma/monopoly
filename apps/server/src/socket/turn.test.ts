@@ -157,3 +157,71 @@ describe('registerTurnHandlers (restart lobby)', () => {
     expect(room.state.boardState.winner).not.toBeNull();
   });
 });
+
+describe('registerTurnHandlers (two-step card draw and apply)', () => {
+  it('reveals the drawn card text first and applies its effect only after accept', () => {
+    const { io, roomEmit } = makeIo();
+    const roomId = 'TEST-TWO-STEP-CARD';
+    const room = getOrCreateRoom(roomId);
+    createdRooms.push(room);
+
+    room.state.boardState.gameStarted = true;
+    room.state.players = {
+      p1: {
+        name: 'Alice',
+        currentTile: 7,
+        color: 'red',
+        accountBalance: 1500,
+        isJail: false,
+        jailRounds: 0,
+        getOutOfJailCards: 0,
+      },
+      p2: {
+        name: 'Bob',
+        currentTile: 0,
+        color: 'blue',
+        accountBalance: 1500,
+        isJail: false,
+        jailRounds: 0,
+        getOutOfJailCards: 0,
+      },
+    };
+    room.state.boardState.players = ['p1', 'p2'];
+    room.state.boardState.currentPlayer = { id: 'p1', hasMoved: true };
+    room.state.turnInfo = {
+      pendingCardDraw: { playerId: 'p1', deckType: 'chance' },
+    };
+    room.decks.chance = [{ id: 'card.testReward', message: 'card.testReward', reward: 150 }];
+
+    const s1 = makeSocket('p1', roomId);
+    const s2 = makeSocket('p2', roomId);
+    registerTurnHandlers(io, s1.socket);
+    registerTurnHandlers(io, s2.socket);
+
+    // Step 1: draw card -> exposes card in pendingCardApply without mutating balance or turn.
+    s1.handlers['draw card']();
+    expect(room.state.turnInfo.pendingCardDraw).toBeUndefined();
+    expect(room.state.turnInfo.pendingCardApply).toEqual({
+      playerId: 'p1',
+      deckType: 'chance',
+      card: { id: 'card.testReward', message: 'card.testReward', reward: 150 },
+    });
+    expect(room.state.players.p1.accountBalance).toBe(1500);
+    expect(room.state.boardState.currentPlayer.id).toBe('p1');
+    expect(roomEmit).toHaveBeenCalledWith('update', room.state);
+
+    // Rolling dice or applying as another player is rejected while pendingCardApply is active.
+    s1.handlers['roll dice']();
+    expect(s1.emit).toHaveBeenCalledWith('rejected', 'rejected.resolvePending');
+    s2.handlers['apply card']();
+    expect(s2.emit).toHaveBeenCalledWith('rejected', 'rejected.notYourTurn');
+    expect(room.state.players.p1.accountBalance).toBe(1500);
+
+    // Step 2: active player accepts -> applies reward, clears pendingCardApply, advances turn.
+    s1.handlers['apply card']();
+    expect(room.state.turnInfo.pendingCardApply).toBeUndefined();
+    expect(room.state.players.p1.accountBalance).toBe(1650);
+    expect(room.state.boardState.currentPlayer.id).toBe('p2');
+    expect(room.state.boardState.logs.some((l) => l.key === 'log.card')).toBe(true);
+  });
+});
