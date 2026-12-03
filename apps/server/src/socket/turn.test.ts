@@ -79,6 +79,8 @@ describe('registerTurnHandlers (restart lobby)', () => {
     expect(room.auctionTimer).toBeUndefined();
     expect(room.decks).not.toBe(prevDecks);
     expect(room.state.boardState.gameStarted).toBe(false);
+    expect(room.state.boardState.gameStartedAt).toBeUndefined();
+    expect(room.state.boardState.gameEndedAt).toBeUndefined();
     expect(room.state.boardState.winner).toBeNull();
     expect(room.state.boardState.ownedProps).toEqual({});
     expect(room.state.boardState.pendingDebts).toEqual([]);
@@ -113,9 +115,20 @@ describe('registerTurnHandlers (restart lobby)', () => {
     const decksBeforeStart = room.decks;
     s1.handlers['start game']();
     expect(room.state.boardState.gameStarted).toBe(true);
+    expect(typeof room.state.boardState.gameStartedAt).toBe('number');
+    expect(room.state.boardState.gameEndedAt).toBeUndefined();
     expect(room.decks).not.toBe(decksBeforeStart);
     expect(room.decks.chance).toHaveLength(room.pack.chanceCards.length);
     expect(room.decks.chest).toHaveLength(room.pack.chestCards.length);
+
+    // Declaring bankruptcy ends the game and records gameEndedAt.
+    const activeId = room.state.boardState.currentPlayer.id;
+    const loserSocket = activeId === 'p1' ? s1 : makeSocket('p2', roomId);
+    if (activeId !== 'p1') registerTurnHandlers(io, loserSocket.socket);
+    loserSocket.handlers['declare bankruptcy']();
+    expect(room.state.boardState.winner).not.toBeNull();
+    expect(typeof room.state.boardState.gameEndedAt).toBe('number');
+    expect(room.state.boardState.gameEndedAt!).toBeGreaterThanOrEqual(room.state.boardState.gameStartedAt!);
   });
 
   it('rejects restart lobby from a non-host player', () => {

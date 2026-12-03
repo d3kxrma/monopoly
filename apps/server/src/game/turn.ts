@@ -389,6 +389,7 @@ export const checkWinner = (state: GameState): void => {
       color: state.players[id].color,
       ...(state.players[id].avatar ? { avatar: state.players[id].avatar } : {}),
     };
+    state.boardState.gameEndedAt = Date.now();
     state.boardState.auctionQueue = [];
     state.boardState.pendingDebts = [];
     state.boardState.pendingMortgageDecisions = [];

@@ -251,6 +251,9 @@ export interface Transaction {
 
 export interface BoardState {
   gameStarted: boolean;
+  // Epoch ms timestamps when the current match started and ended.
+  gameStartedAt?: number;
+  gameEndedAt?: number;
   players: string[];
   finishedPlayers: Record<string, FinishedPlayer>;
   currentPlayer: CurrentPlayer;

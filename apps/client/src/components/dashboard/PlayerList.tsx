@@ -9,6 +9,7 @@ import LocaleSwitcher from '../LocaleSwitcher';
 import SoundControls from '../SoundControls';
 import { formatTime, plural, t } from '../../i18n';
 import Balance from './Balance';
+import GameTimer from './GameTimer';
 import { formatMoney } from './format';
 import PlayerProfileModal from './PlayerProfileModal';
 import { formatSignedDelta, getLatestTransactionByPlayer } from './transactionDelta';
@@ -34,7 +35,10 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
   return (
     <section className="panel players">
       <div className="players__head">
-        <h2 className="panel__title">{t('players.title')}</h2>
+        <div className="players__title-group">
+          <h2 className="panel__title">{t('players.title')}</h2>
+          <GameTimer />
+        </div>
         <div className="players__controls">
           <SoundControls />
           <LocaleSwitcher />

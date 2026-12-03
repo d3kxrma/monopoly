@@ -5,6 +5,7 @@ import Disc from '../Disc';
 import Icon from '../Icon';
 import { t } from '../../i18n';
 import { useModalMotion } from './useModalMotion';
+import { formatGameDuration } from './GameTimer';
 
 // Game-over modal announcing the last player standing.
 export default function WinnerBanner() {
@@ -33,6 +34,15 @@ export default function WinnerBanner() {
                 />
                 {t('winner.name', { name: state.boardState.winner.name })}
               </p>
+              {state.boardState.gameStartedAt && state.boardState.gameEndedAt
+                ? (
+                  <p className="modal__hint">
+                    {t('winner.duration', {
+                      time: formatGameDuration(state.boardState.gameEndedAt - state.boardState.gameStartedAt),
+                    })}
+                  </p>
+                )
+                : null}
               {canRestart
                 ? (
                   <button

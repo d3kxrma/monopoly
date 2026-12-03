@@ -17,6 +17,22 @@
   gap: var(--space-2);
 }
 
+.players__title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.game-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--surface-3);
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-s);
+}
+
 .players__controls {
   display: inline-flex;
   align-items: center;

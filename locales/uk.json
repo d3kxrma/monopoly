@@ -16,6 +16,7 @@
     "hotel": "Готель",
     "close": "Закрити",
     "timeLeftLabel": "Залишилося",
+    "timer.label": "Тривалість гри",
 
     "plural.house": "будинок|будинки|будинків",
     "plural.railroad": "залізниця|залізниці|залізниць",
@@ -161,6 +162,7 @@
 
     "winner.title": "Гру завершено!",
     "winner.name": "{name} перемагає!",
+    "winner.duration": "Час гри: {time}",
     "winner.restartLobby": "Перезапустити лобі",
 
     "tileInfo.owner": "Власник: {name}",

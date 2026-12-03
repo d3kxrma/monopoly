@@ -16,6 +16,7 @@
     "hotel": "Hotel",
     "close": "Close",
     "timeLeftLabel": "Time left",
+    "timer.label": "Game duration",
 
     "plural.house": "house|houses",
     "plural.railroad": "railroad|railroads",
@@ -161,6 +162,7 @@
 
     "winner.title": "Game over!",
     "winner.name": "{name} wins!",
+    "winner.duration": "Game time: {time}",
     "winner.restartLobby": "Restart Lobby",
 
     "tileInfo.owner": "Owner: {name}",

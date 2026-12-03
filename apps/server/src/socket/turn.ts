@@ -35,6 +35,8 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
       return;
     }
     state.boardState.gameStarted = true;
+    state.boardState.gameStartedAt = Date.now();
+    state.boardState.gameEndedAt = undefined;
     room.decks = createDecks(room.pack);
     sendToLog(state, 'log.gameStarted');
     determineStartingOrder(state);
