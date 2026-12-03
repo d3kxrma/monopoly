@@ -362,7 +362,7 @@ describe('bot turn decision engine', () => {
 
       const declineRoom = createBotRoom('TURN-BUY-NO', 'hard');
       declineRoom.state.players['bot-1'].currentTile = 39; // price $400
-      declineRoom.state.players['bot-1'].accountBalance = 420; // 420 - 400 = 20 < reserve (250)
+      declineRoom.state.players['bot-1'].accountBalance = 420; // 420 - 400 = 20 < early-game buy reserve (100)
       declineRoom.state.boardState.currentPlayer = { id: 'bot-1', hasMoved: true };
       declineRoom.state.turnInfo.canBuyProp = true;
 

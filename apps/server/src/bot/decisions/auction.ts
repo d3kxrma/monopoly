@@ -8,35 +8,17 @@ import {
 import type { Room } from '../../rooms';
 import type { AppServer } from '../../socket/types';
 import { getBotConfig, isBotControlled, type BotConfig } from '../config';
-import { getDesiredCashReserve, wouldCompleteMonopoly } from '../valuation';
+import {
+  estimateWholeBoardDanger,
+  getDesiredCashReserve,
+  wouldBlockOpponentMonopoly,
+  wouldCompleteMonopoly,
+} from '../valuation';
 
 export interface BotAuctionOptions {
   random?: () => number;
   configOverride?: Partial<BotConfig>;
 }
-
-const opponentNeedsTileForMonopoly = (
-  state: GameState,
-  botId: string,
-  tileID: number,
-  pack: LoadedPack,
-): boolean => {
-  const tile = pack.tiles[tileID];
-  if (!tile || tile.tileType !== 'normal' || !tile.color) return false;
-  const group = pack.colorGroups[tile.color];
-  if (!group || group.length < 2) return false;
-
-  const opponentCounts = new Map<string, number>();
-  for (const idx of group) {
-    if (idx === tileID) continue;
-    const ownerId = state.boardState.ownedProps[idx]?.id;
-    if (ownerId && ownerId !== botId) {
-      opponentCounts.set(ownerId, (opponentCounts.get(ownerId) ?? 0) + 1);
-    }
-  }
-
-  return [...opponentCounts.values()].some((count) => count === group.length - 1);
-};
 
 // Compute the maximum amount `botId` is willing to bid on `tileID`.
 export const calculateMaxBid = (
@@ -52,16 +34,28 @@ export const calculateMaxBid = (
 
   let limit = tile.price * config.auctionBaseMultiplier;
 
-  if (wouldCompleteMonopoly(state, botId, tileID, pack)) {
+  const completesOwn = wouldCompleteMonopoly(state, botId, tileID, pack);
+  if (completesOwn) {
     limit *= config.auctionMonopolyBonus;
   }
 
-  if (config.auctionBlockOpponent && opponentNeedsTileForMonopoly(state, botId, tileID, pack)) {
-    limit = Math.max(limit, tile.price * 1.35);
+  const blocksOpponent = config.auctionBlockOpponent
+    && wouldBlockOpponentMonopoly(state, botId, tileID, pack);
+  if (blocksOpponent) {
+    limit = Math.max(limit * 1.2, tile.price * 1.6);
   }
 
-  const reserve = getDesiredCashReserve(state, botId, pack, config);
-  const available = Math.max(0, player.accountBalance - reserve);
+  const baseReserve = getDesiredCashReserve(state, botId, pack, config);
+  let effectiveReserve = baseReserve;
+  if (completesOwn || blocksOpponent) {
+    effectiveReserve = Math.min(baseReserve, 50);
+  } else if (
+    config.useDynamicDangerReserve
+    && estimateWholeBoardDanger(state, botId, pack).maxRent < 100
+  ) {
+    effectiveReserve = Math.min(baseReserve, 100);
+  }
+  const available = Math.max(0, player.accountBalance - effectiveReserve);
   return Math.max(0, Math.floor(Math.min(limit, available)));
 };
 

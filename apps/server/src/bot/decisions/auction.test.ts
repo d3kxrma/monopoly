@@ -170,9 +170,12 @@ describe('bot auction decision engine', () => {
 
     const hardMax = calculateMaxBid(room.state, 'bot-1', 19, room.pack, BOT_CONFIGS.hard);
     const easyMax = calculateMaxBid(room.state, 'bot-2', 19, room.pack, BOT_CONFIGS.easy);
+    // Compare against an equal-price ($200) non-blocking tile (railroad / unowned group) to confirm blocking bonus applies.
+    const hardNonBlockingMax = calculateMaxBid(room.state, 'bot-1', 5, room.pack, BOT_CONFIGS.hard);
 
-    // Tile 19 price = 200 -> hard raises limit to at least 200 * 1.35 = 270; easy = 200 * 0.85 = 170.
-    expect(hardMax).toBeGreaterThanOrEqual(270);
+    // Tile 19 price = 200 -> hard raises limit above base multiplier (at least 200 * 1.6 = 320); easy = 200 * 0.7 = 140.
+    expect(hardMax).toBeGreaterThanOrEqual(320);
+    expect(hardMax).toBeGreaterThan(hardNonBlockingMax);
     expect(hardMax).toBeGreaterThan(easyMax);
   });
 

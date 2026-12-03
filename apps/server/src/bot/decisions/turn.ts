@@ -38,6 +38,7 @@ import {
   evaluateTileStrategicValue,
   getColorGroupRoiScore,
   getDesiredCashReserve,
+  wouldBlockOpponentMonopoly,
   wouldCompleteMonopoly,
 } from '../valuation';
 import { maybeProposeTrade, tryEmergencyLiquidationTrade } from './trading';
@@ -405,13 +406,19 @@ export const executeBotTurnStep = (
     const tile = pack.tiles[tileID];
     const price = tile?.price ?? 0;
     const reserve = getDesiredCashReserve(state, botId, pack, config);
+    const earlyGame = config.useDynamicDangerReserve
+      && estimateWholeBoardDanger(state, botId, pack).maxRent < 100;
+    const buyReserve = earlyGame ? Math.min(reserve, 100) : reserve;
     const closesMonopoly = wouldCompleteMonopoly(state, botId, tileID, pack);
+    const blocksOpponent = config.auctionBlockOpponent
+      && wouldBlockOpponentMonopoly(state, botId, tileID, pack);
 
     if (
       player.accountBalance >= price
       && (
-        player.accountBalance - price >= reserve
+        player.accountBalance - price >= buyReserve
         || closesMonopoly
+        || blocksOpponent
         || random() < config.buyProbabilityOnLowCash
       )
     ) {

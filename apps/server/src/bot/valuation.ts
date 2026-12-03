@@ -186,6 +186,29 @@ export const wouldCompleteMonopoly = (
   return group.every((idx) => idx === tileID || state.boardState.ownedProps[idx]?.id === playerId);
 };
 
+// True when any opponent owns `group.length - 1` tiles of `tileID`'s color group.
+export const wouldBlockOpponentMonopoly = (
+  state: GameState,
+  playerId: string,
+  tileID: number,
+  pack: LoadedPack,
+): boolean => {
+  const tile = pack.tiles[tileID];
+  if (!tile || tile.tileType !== 'normal' || !tile.color) return false;
+  const group = pack.colorGroups[tile.color];
+  if (!group || group.length < 2) return false;
+
+  const opponentCounts = new Map<string, number>();
+  for (const idx of group) {
+    if (idx === tileID) continue;
+    const ownerId = state.boardState.ownedProps[idx]?.id;
+    if (ownerId && ownerId !== playerId) {
+      opponentCounts.set(ownerId, (opponentCounts.get(ownerId) ?? 0) + 1);
+    }
+  }
+  return [...opponentCounts.values()].some((count) => count === group.length - 1);
+};
+
 // Strategic value of a tile for a specific player (used by buying, liquidation, auctions, trading).
 export const evaluateTileStrategicValue = (
   state: GameState,
@@ -213,17 +236,7 @@ export const evaluateTileStrategicValue = (
     }
 
     // Check if any opponent would complete a monopoly with this tile.
-    const opponentCounts = new Map<string, number>();
-    for (const idx of group) {
-      if (idx === tileID) continue;
-      const ownerId = state.boardState.ownedProps[idx]?.id;
-      if (ownerId && ownerId !== playerId) {
-        opponentCounts.set(ownerId, (opponentCounts.get(ownerId) ?? 0) + 1);
-      }
-    }
-    const blocksOpponentMonopoly = [...opponentCounts.values()].some(
-      (count) => group.length > 0 && count === group.length - 1,
-    );
+    const blocksOpponentMonopoly = wouldBlockOpponentMonopoly(state, playerId, tileID, pack);
     if (blocksOpponentMonopoly) {
       const blockMultiplier = config.auctionBlockOpponent || config.tradeProtectOpponentMonopoly
         ? 0.6
