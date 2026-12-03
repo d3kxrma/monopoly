@@ -112,7 +112,7 @@ function Board() {
     if (!anyFlipped) return undefined;
     const onDocumentClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && target.closest('.Tile, .property-card')) return;
+      if (target && target.closest('.Tile, .property-card, .modal__overlay')) return;
       dispatch({
         type: 'FLIP_CARD',
         payload: cardsBack.map(card => (card.clicked ? { ...card, clicked: false } : card)),

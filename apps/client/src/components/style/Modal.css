@@ -154,6 +154,43 @@
   font-size: var(--text-s);
 }
 
+.deck-tabs {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.deck-tab {
+  flex: 1;
+}
+
+.deck-tab--active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.deck-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.deck-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+}
+
+.deck-card__text {
+  font-size: var(--text-s);
+}
+
 .modal__form {
   display: flex;
   flex-direction: column;

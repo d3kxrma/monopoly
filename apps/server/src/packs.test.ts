@@ -212,4 +212,28 @@ describe('loadPacksFromDir', () => {
     expect(getPackLogoPath('with-logos', 'missing.png')).toBeNull();
     expect(getPackLogoPath('with-logos', '../tiles.json')).toBeNull();
   });
+
+  it('loads complete localized Chance and Community Chest card lists for default and work packs', () => {
+    const packs = loadPacksFromDir(path.join(repoRoot, 'packs'), {
+      log: () => {}, warn: () => {}, error: () => {},
+    });
+    ['default', 'work'].forEach((name) => {
+      const pack = packs.get(name);
+      expect(pack).toBeDefined();
+      [pack!.chanceCards, pack!.chestCards].forEach((deck) => {
+        expect(deck.length).toBeGreaterThan(0);
+        const ids = new Set<string>();
+        deck.forEach((card) => {
+          const key = card.id ?? card.message;
+          expect(key.trim().length).toBeGreaterThan(0);
+          expect(ids.has(key)).toBe(false);
+          ids.add(key);
+          if (card.text && typeof card.text === 'object') {
+            expect(card.text.en?.trim().length).toBeGreaterThan(0);
+            expect(card.text.uk?.trim().length).toBeGreaterThan(0);
+          }
+        });
+      });
+    });
+  });
 });

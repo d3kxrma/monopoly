@@ -10,6 +10,7 @@ import { plural, t } from '../i18n';
 import Disc from './Disc';
 import Icon from './Icon';
 import TileLogo, { TileName } from './TileLogo';
+import DeckViewerModal, { type DeckTab } from './dashboard/DeckViewerModal';
 import './style/BackOfCard.css';
 
 interface BackOfCardProps {
@@ -21,6 +22,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
   const { cardsBack } = useContext(cardFlipContext);
   const backOfCard = cardsBack[id];
   const [ownership, setOwnership] = useState<string | false>(false);
+  const [deckViewer, setDeckViewer] = useState<DeckTab | null>(null);
   const { state, playerId, socketFunctions } = useContext(stateContext);
   const { openTrade } = useContext(sellPromptContext);
   const reduced = useReducedMotion() ?? false;
@@ -184,7 +186,25 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
               </section>
             )
           : null}
+        {tile?.tileType === 'chance' || tile?.tileType === 'chest'
+          ? (
+            <section className="property-card__buttons">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => setDeckViewer(tile.tileType === 'chance' ? 'chance' : 'chest')}
+              >
+                {t('back.viewCards')}
+              </button>
+            </section>
+          )
+          : null}
       </div>
+      <DeckViewerModal
+        open={deckViewer !== null}
+        initialDeck={deckViewer ?? 'chance'}
+        onClose={() => setDeckViewer(null)}
+      />
     </motion.article>
   );
 };

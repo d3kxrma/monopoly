@@ -182,6 +182,10 @@
     "back.utilityRent2": "With 2 utilities owned, rent = dice × {times}.",
     "back.chance": "Draw a Chance card here: movement, prize, fine, or jail. Fate decides!",
     "back.chest": "Draw a Community Chest card here: a payout or a bill awaits.",
+    "back.viewCards": "View all cards",
+
+    "deckViewer.title": "Chance & Community Chest Cards",
+    "deckViewer.hint": "All possible cards in the active pack (the live deck shuffle remains hidden).",
 
     "color.black": "black",
     "color.white": "white",
