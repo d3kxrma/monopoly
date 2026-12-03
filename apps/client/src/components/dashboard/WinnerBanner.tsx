@@ -8,7 +8,7 @@ import { useModalMotion } from './useModalMotion';
 import { formatGameDuration } from './GameTimer';
 
 // Game-over modal announcing the last player standing.
-export default function WinnerBanner() {
+export default function WinnerBanner({ tokensSettled = true }: { tokensSettled?: boolean }) {
   const {
     state, socketFunctions, playerId, onLeaveRoom,
   } = useContext(stateContext);
@@ -22,7 +22,7 @@ export default function WinnerBanner() {
 
   return (
     <AnimatePresence>
-      {state.loaded && state.boardState.winner
+      {state.loaded && tokensSettled && state.boardState.winner
         ? (
           <motion.div key="winner-modal" className="modal__overlay" {...backdropMotion}>
             <motion.div className="modal__card winner" role="dialog" aria-label={t('winner.title')} {...modalMotion}>

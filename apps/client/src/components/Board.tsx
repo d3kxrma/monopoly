@@ -28,8 +28,9 @@ import JailPanel from './dashboard/JailPanel';
 import cardFlipContext, { type CardFlipAction } from '../cardFlipContext';
 import sellPromptContext from '../sellPromptContext';
 import { getBackOfCards, type BackCard } from './backOfCards';
-import { useLocale } from '../i18n';
+import { t, useLocale } from '../i18n';
 import { useActivePack } from '../packStore';
+import { useToast } from './Toast';
 import type { TradeDraftTarget } from '../types';
 
 const reducer = (state: BackCard[], action: CardFlipAction): BackCard[] => {
@@ -86,6 +87,33 @@ function Board() {
   const tokenMoves = useTokenMoves(state, socket, tokenElements, spotOf);
   const displayPositions = tokenMoves.positions;
   useGameEffects(state, socket, tokenMoves.moving);
+
+  // Show monopoly completion toasts only after token animations settle.
+  const toast = useToast();
+  const seenLogCountRef = useRef<number | null>(null);
+  const tokensSettled = tokenMoves.moving.length === 0;
+  useEffect(() => {
+    if (!state.loaded) {
+      seenLogCountRef.current = null;
+      return;
+    }
+    if (!tokensSettled) return;
+    const { logs } = state.boardState;
+    if (seenLogCountRef.current === null || logs.length < seenLogCountRef.current) {
+      seenLogCountRef.current = logs.length;
+      return;
+    }
+    if (logs.length === seenLogCountRef.current) return;
+    const added = logs.slice(seenLogCountRef.current);
+    seenLogCountRef.current = logs.length;
+    added.forEach((entry) => {
+      if (entry.key !== 'log.monopolyCompleted') return;
+      toast.show(t('toast.monopolyCompleted', {
+        name: String(entry.params.name ?? ''),
+        color: t(`color.${entry.params.color}`),
+      }));
+    });
+  }, [state.loaded, state.boardState, tokensSettled, toast]);
   // Highlight the tile of the walking token, or of whoever's turn it is.
   const highlightedId = tokenMoves.moving[0] ?? state.boardState.currentPlayer.id;
   const tokenSpots = playerIds.flatMap((id) => {

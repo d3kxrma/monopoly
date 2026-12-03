@@ -9,7 +9,7 @@ import { formatMoney } from './format';
 // Shown when a player acquires a mortgaged property (via trade or bankruptcy
 // inheritance): must either lift the mortgage now (principal + 10%) or pay the
 // 10% Bank fee now and keep it mortgaged.
-export default function MortgageDecisionModal() {
+export default function MortgageDecisionModal({ tokensSettled = true }: { tokensSettled?: boolean }) {
   const { state, socketFunctions, playerId } = useContext(stateContext);
   const { backdropMotion, modalMotion } = useModalMotion();
 
@@ -22,7 +22,7 @@ export default function MortgageDecisionModal() {
 
   return (
     <AnimatePresence>
-      {state.loaded && decision
+      {state.loaded && tokensSettled && decision
         ? (
           <motion.div key={`mortgage-decision-${decision.tileID}`} className="modal__overlay" {...backdropMotion}>
             <motion.div className="modal__card" role="dialog" aria-label={t('mortgageTransfer.title')} {...modalMotion}>

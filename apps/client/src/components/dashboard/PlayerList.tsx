@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import type { Transaction } from '@monopoly/shared';
 import stateContext from '../../internal';
 import displayPositionsContext from '../../displayPositionsContext';
+import { useSettledState } from '../../useSettledState';
 import Disc from '../Disc';
 import Icon from '../Icon';
 import EffectsToggle from '../EffectsToggle';
@@ -24,7 +25,11 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [shownLatestTx, setShownLatestTx] = useState<Record<string, Transaction>>({});
-  const ownedProps = Object.values(state.boardState.ownedProps);
+  const tokensSettled = moving.length === 0;
+  // Hold back roster updates (balances, jail/bankrupt badges, property counts)
+  // while tokens are still walking so move outcomes are never spoiled early.
+  const settledState = useSettledState(state, tokensSettled, !state.loaded);
+  const ownedProps = Object.values(settledState.boardState.ownedProps);
   const isActiveSeatedPlayer = typeof playerId === 'string'
     && Boolean(state.players[playerId])
     && state.boardState.gameStarted
@@ -68,13 +73,13 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
         </div>
       </div>
 
-      {state.loaded
+      {settledState.loaded
         ? (
           <ul className="player-list">
-            {Object.keys(state.players).map((player) => {
+            {Object.keys(settledState.players).map((player) => {
               const {
                 name, color, avatar, accountBalance, isJail, getOutOfJailCards, disconnectedAt,
-              } = state.players[player];
+              } = settledState.players[player];
               const isCurrent = activePlayerId === player;
               const propertyCount = ownedProps.filter(owned => owned.id === player).length;
               const lastTx = shownLatestTx[player];
@@ -153,13 +158,13 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
         )
         : t('loading')}
 
-      {state.loaded && Object.keys(state.boardState.finishedPlayers).length > 0
+      {settledState.loaded && Object.keys(settledState.boardState.finishedPlayers).length > 0
         ? (
           <>
             <h2 className="panel__title players__bankrupt">{t('players.bankruptTitle')}</h2>
             <ul className="player-list">
-              {Object.keys(state.boardState.finishedPlayers).map((player) => {
-                const { name, color, avatar } = state.boardState.finishedPlayers[player];
+              {Object.keys(settledState.boardState.finishedPlayers).map((player) => {
+                const { name, color, avatar } = settledState.boardState.finishedPlayers[player];
                 return (
                   <li
                     key={player}

@@ -15,10 +15,9 @@ import CardReveal from './dashboard/CardReveal';
 import WinnerBanner from './dashboard/WinnerBanner';
 
 export default function Dashboard() {
-  const { state, playerId } = useContext(stateContext);
+  const { state } = useContext(stateContext);
   const { moving } = useContext(displayPositionsContext);
 
-  const tokenArrived = typeof playerId !== 'string' || !moving.includes(playerId);
   const tokensSettled = moving.length === 0;
 
   const serverActiveId = state.boardState.currentPlayer.id;
@@ -32,13 +31,13 @@ export default function Dashboard() {
       <PlayerList activePlayerId={activePlayerId} />
       <DebtPanel />
       <TradePanel />
-      <BuyPrompt tokenArrived={tokenArrived} />
-      <IncomeTaxModal tokenArrived={tokenArrived} />
-      <MortgageDecisionModal />
+      <BuyPrompt tokenArrived={tokensSettled} />
+      <IncomeTaxModal tokenArrived={tokensSettled} />
+      <MortgageDecisionModal tokensSettled={tokensSettled} />
       <TradeModal />
-      <AuctionPanel />
-      <CardReveal tokensSettled={tokensSettled} tokenArrived={tokenArrived} />
-      <WinnerBanner />
+      <AuctionPanel tokensSettled={tokensSettled} />
+      <CardReveal tokensSettled={tokensSettled} tokenArrived={tokensSettled} />
+      <WinnerBanner tokensSettled={tokensSettled} />
     </>
   );
 }

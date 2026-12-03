@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import stateContext from '../../internal';
+import displayPositionsContext from '../../displayPositionsContext';
 import Icon from '../Icon';
 import { t } from '../../i18n';
 
@@ -7,9 +8,11 @@ import { t } from '../../i18n';
 // or spend a Get Out Of Jail Free card (they can still roll for a double too).
 export default function JailPanel() {
   const { state, socketFunctions, playerId } = useContext(stateContext);
+  const { moving } = useContext(displayPositionsContext);
   const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
 
   if (!state.loaded
+    || moving.length > 0
     || state.boardState.currentPlayer.id !== playerId
     || !myPlayer?.isJail) {
     return null;

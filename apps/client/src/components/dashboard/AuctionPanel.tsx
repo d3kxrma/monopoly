@@ -24,7 +24,7 @@ export function canPlaceQuickBid(
 
 // Live auction modal: shows the tile, list price, leading bid and countdown.
 // Eligible players get quick-bid buttons, a bid form, and a "Pass" action; everyone else watches.
-export default function AuctionPanel() {
+export default function AuctionPanel({ tokensSettled = true }: { tokensSettled?: boolean }) {
   const { state, socketFunctions, playerId } = useContext(stateContext);
   const { backdropMotion, modalMotion } = useModalMotion();
   const [bidInput, setBidInput] = useState(0);
@@ -52,7 +52,7 @@ export default function AuctionPanel() {
 
   const prepBanner = (
     <AnimatePresence>
-      {state.loaded && auction && isPreparing
+      {state.loaded && tokensSettled && auction && isPreparing
         ? (
           <motion.aside
             key="auction-prep"
@@ -121,7 +121,7 @@ export default function AuctionPanel() {
     <>
       {prepSlot ? createPortal(prepBanner, prepSlot) : prepBanner}
       <AnimatePresence>
-        {state.loaded && auction && !isPreparing
+        {state.loaded && tokensSettled && auction && !isPreparing
           ? (
             <motion.div key="auction-modal" className="modal__overlay" {...backdropMotion}>
             <motion.div className="modal__card" role="dialog" aria-label={t('auction.title', { tile: tileName(auction.tileID) })} {...modalMotion}>
