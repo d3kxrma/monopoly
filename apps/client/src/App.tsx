@@ -45,6 +45,8 @@ const socketFunctions: SocketFunctions = {
   payBail: () => socket.emit('pay bail'),
   useJailCard: () => socket.emit('use jail card'),
   declineProperty: () => socket.emit('decline property'),
+  joinAuction: () => socket.emit('join auction'),
+  declineAuction: () => socket.emit('decline auction'),
   placeBid: (amount) => socket.emit('place bid', amount),
   passBid: () => socket.emit('pass bid'),
 };

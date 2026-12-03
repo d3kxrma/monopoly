@@ -56,7 +56,9 @@ export interface ClientToServerEvents {
   'use jail card': () => void;
   // The current player declined to buy the tile they landed on — auction it.
   'decline property': () => void;
-  // Auction participation (any active player).
+  // Auction participation (opt-in during preparation, then bid/pass during live bidding).
+  'join auction': () => void;
+  'decline auction': () => void;
   'place bid': (amount: number) => void;
   'pass bid': () => void;
 }

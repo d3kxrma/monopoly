@@ -29,7 +29,13 @@ export {
   mortgageProperty,
   unmortgageProperty,
 } from './property';
-export { startAuction, finalizeAuction } from './auction';
+export {
+  AUCTION_PREP_SECONDS,
+  AUCTION_BID_SECONDS,
+  startAuction,
+  transitionAuctionToBidding,
+  finalizeAuction,
+} from './auction';
 export {
   checkOwned,
   applyCard,

@@ -33,6 +33,8 @@ export interface SocketFunctions {
   payBail: () => void;
   useJailCard: () => void;
   declineProperty: () => void;
+  joinAuction: () => void;
+  declineAuction: () => void;
   placeBid: (amount: number) => void;
   passBid: () => void;
 }

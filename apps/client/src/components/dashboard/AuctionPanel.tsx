@@ -32,11 +32,74 @@ export default function AuctionPanel() {
   const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
   const pulse = useEffectsOn();
 
+  const isPreparing = auction?.phase === 'preparing';
+  const hasJoined = Boolean(auction && typeof playerId === 'string' && auction.joined.includes(playerId));
+  const hasDeclined = Boolean(auction && typeof playerId === 'string' && auction.declinedInvite.includes(playerId));
+  const isInvited = Boolean(auction && typeof playerId === 'string' && auction.active.includes(playerId));
+  const joinedNames = auction
+    ? auction.joined.map((id) => state.players[id]?.name).filter((n): n is string => Boolean(n))
+    : [];
+
   return (
     <AnimatePresence>
-      {state.loaded && auction
+      {state.loaded && auction && isPreparing
         ? (
-          <motion.div key="auction-modal" className="modal__overlay" {...backdropMotion}>
+          <motion.aside
+            key="auction-prep"
+            className="auction-prep"
+            role="region"
+            aria-label={t('auction.prepTitle', { tile: tileName(auction.tileID) })}
+            {...modalMotion}
+          >
+            <div className="auction-prep__head">
+              <h2 className="auction-prep__title">
+                <Icon name="gavel" />
+                <TileLogo id={auction.tileID} />
+                {t('auction.prepTitle', { tile: tileName(auction.tileID) })}
+              </h2>
+              <span className="tag tag--turn">{plural(auction.timer, 'plural.second')}</span>
+            </div>
+            <p className="modal__hint">{t('auction.prepHint', { price: formatMoney(auction.price) })}</p>
+            <p className="auction-prep__joined">
+              {joinedNames.length > 0
+                ? t('auction.joinedList', { names: joinedNames.join(', ') })
+                : t('auction.noneJoined')}
+            </p>
+            {isInvited
+              ? (
+                <div className="modal__actions">
+                  {hasJoined
+                    ? <p className="modal__hint">{t('auction.youJoined')}</p>
+                    : (
+                      <>
+                        <button
+                          className="btn btn--primary btn--small"
+                          type="button"
+                          onClick={() => socketFunctions.joinAuction()}
+                        >
+                          {t('auction.joinBtn')}
+                        </button>
+                        {!hasDeclined
+                          ? (
+                            <button
+                              className="btn btn--small"
+                              type="button"
+                              onClick={() => socketFunctions.declineAuction()}
+                            >
+                              {t('auction.declineBtn')}
+                            </button>
+                          )
+                          : <p className="modal__hint">{t('auction.youDeclined')}</p>}
+                      </>
+                    )}
+                </div>
+              )
+              : <p className="modal__hint">{t('auction.watching')}</p>}
+          </motion.aside>
+        )
+        : state.loaded && auction
+          ? (
+            <motion.div key="auction-modal" className="modal__overlay" {...backdropMotion}>
             <motion.div className="modal__card" role="dialog" aria-label={t('auction.title', { tile: tileName(auction.tileID) })} {...modalMotion}>
               <h2 className="modal__title">
                 <Icon name="gavel" />

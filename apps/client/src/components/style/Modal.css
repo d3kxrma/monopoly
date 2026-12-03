@@ -112,6 +112,48 @@
   gap: var(--space-2);
 }
 
+/* Non-blocking pre-auction preparation banner so players can mortgage/sell first. */
+.auction-prep {
+  position: fixed;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 920;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(28rem, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-l);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-3);
+}
+
+.auction-prep__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.auction-prep__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-l);
+  line-height: 1.2;
+}
+
+.auction-prep__title .icon {
+  color: var(--accent);
+}
+
+.auction-prep__joined {
+  color: var(--text);
+  font-size: var(--text-s);
+}
+
 .modal__form {
   display: flex;
   flex-direction: column;

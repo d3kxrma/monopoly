@@ -208,15 +208,21 @@ export interface Auction {
   tileID: number;
   tileName: string;
   price: number;
+  // Pre-auction invitation/preparation phase (120s) before live bidding (30s).
+  phase: 'preparing' | 'bidding';
+  // Players who opted in during 'preparing'.
+  joined: string[];
+  // Players who declined the invitation during 'preparing'.
+  declinedInvite: string[];
   highestBid: number;
   highestBidder: string | null;
   highestBidderName: string | null;
-  // Player ids taking part in the auction (only removed if they disconnect).
+  // Player ids taking part in the auction (all players during 'preparing', only joined during 'bidding').
   active: string[];
   // Player ids who have declined to bid since the last bid. Cleared whenever a
   // new bid is placed, so a fresh bid re-opens the floor to everyone.
   passed: string[];
-  // Seconds remaining before the auction resolves.
+  // Seconds remaining before the current phase resolves.
   timer: number;
 }
 
