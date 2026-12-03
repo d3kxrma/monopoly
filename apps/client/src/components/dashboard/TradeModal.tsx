@@ -127,6 +127,7 @@ export default function TradeModal() {
                 <span>{t('trade.partner')}</span>
                 <select
                   className="field"
+                  name="trade-partner"
                   value={targetId}
                   onChange={(e) => {
                     setTargetId(e.target.value);
@@ -152,6 +153,7 @@ export default function TradeModal() {
                           <label key={id} className="trade-prop">
                             <input
                               type="checkbox"
+                              name={`trade-offer-prop-${id}`}
                               checked={offerProps.includes(id)}
                               onChange={() => toggle(offerProps, id, setOfferProps)}
                             />
@@ -170,6 +172,7 @@ export default function TradeModal() {
                     <span>{t('trade.cash')}</span>
                     <input
                       className="field"
+                      name="trade-offer-cash"
                       type="number"
                       min={0}
                       max={myPlayer.accountBalance}
@@ -184,6 +187,7 @@ export default function TradeModal() {
                         <span>{t('trade.jailCard')} (0–{myPlayer.getOutOfJailCards})</span>
                         <input
                           className="field"
+                          name="trade-offer-jail"
                           type="number"
                           min={0}
                           max={myPlayer.getOutOfJailCards}
@@ -208,6 +212,7 @@ export default function TradeModal() {
                               <label key={id} className="trade-prop">
                                 <input
                                   type="checkbox"
+                                  name={`trade-request-prop-${id}`}
                                   checked={requestProps.includes(id)}
                                   onChange={() => toggle(requestProps, id, setRequestProps)}
                                 />
@@ -226,6 +231,7 @@ export default function TradeModal() {
                         <span>{t('trade.cash')}</span>
                         <input
                           className="field"
+                          name="trade-request-cash"
                           type="number"
                           min={0}
                           max={targetPlayer.accountBalance}
@@ -240,6 +246,7 @@ export default function TradeModal() {
                             <span>{t('trade.jailCard')} (0–{targetPlayer.getOutOfJailCards})</span>
                             <input
                               className="field"
+                              name="trade-request-jail"
                               type="number"
                               min={0}
                               max={targetPlayer.getOutOfJailCards}

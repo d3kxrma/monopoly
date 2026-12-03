@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import type { Transaction } from '@monopoly/shared';
+import type { BotDifficulty, Transaction } from '@monopoly/shared';
 import stateContext from '../../internal';
 import displayPositionsContext from '../../displayPositionsContext';
 import { useSettledState } from '../../useSettledState';
@@ -11,7 +11,7 @@ import { formatTime, plural, t } from '../../i18n';
 import Balance from './Balance';
 import GameTimer from './GameTimer';
 import { formatMoney } from './format';
-import { getHostIdFromState } from '../lobbyHelpers';
+import { BOT_DIFFICULTIES, getHostIdFromState } from '../lobbyHelpers';
 import {
   canShowOfflineBotToggle,
   isOfflineBotToggleActive,
@@ -128,7 +128,7 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
                           ? (
                             <span className="tag tag--bot" title={botBadgeTitle}>
                               {botTakeover ? <Icon name="robot" /> : null}
-                              {t('bot.badge')}
+                              {`${t('bot.badge')} · ${difficultyLabel}`}
                             </span>
                           )
                           : null}
@@ -183,22 +183,47 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
                   </button>
                   {showBotToggle
                     ? (
-                      <button
-                        type="button"
-                        className={`player-card__bot-toggle${botToggleActive ? ' player-card__bot-toggle--active' : ''}`}
-                        aria-pressed={botToggleActive}
-                        aria-label={t(botToggleActive ? 'bot.takeover.disable' : 'bot.takeover.enable')}
-                        title={t(botToggleActive ? 'bot.takeover.disable' : 'bot.takeover.enable')}
-                        onClick={() => {
-                          if (botToggleActive) {
-                            socketFunctions.toggleOfflineBot(player, false);
-                          } else {
-                            socketFunctions.toggleOfflineBot(player, true, 'medium');
-                          }
-                        }}
-                      >
-                        <Icon name="robot" />
-                      </button>
+                      <div className="player-card__bot-controls">
+                        {botToggleActive
+                          ? (
+                            <select
+                              className="player-card__bot-select"
+                              name={`offline-bot-difficulty-${player}`}
+                              aria-label={`${t('bot.difficulty.label')}: ${name}`}
+                              value={botDifficulty ?? 'medium'}
+                              onChange={(e) => (
+                                socketFunctions.toggleOfflineBot(
+                                  player,
+                                  true,
+                                  e.target.value as BotDifficulty,
+                                )
+                              )}
+                            >
+                              {BOT_DIFFICULTIES.map((level) => (
+                                <option key={level} value={level}>
+                                  {t(`bot.difficulty.${level}`)}
+                                </option>
+                              ))}
+                            </select>
+                          )
+                          : null}
+                        <button
+                          type="button"
+                          className={`player-card__bot-toggle${botToggleActive ? ' player-card__bot-toggle--active' : ''}`}
+                          aria-pressed={botToggleActive}
+                          aria-label={t(botToggleActive ? 'bot.takeover.disable' : 'bot.takeover.enable')}
+                          title={t(botToggleActive ? 'bot.takeover.disable' : 'bot.takeover.enable')}
+                          onClick={() => {
+                            if (botToggleActive) {
+                              socketFunctions.toggleOfflineBot(player, false);
+                            } else {
+                              socketFunctions.toggleOfflineBot(player, true, botDifficulty ?? 'medium');
+                            }
+                          }}
+                        >
+                          <Icon name="robot" />
+                        </button>
+                      </div>
                     )
                     : null}
                 </li>
@@ -235,7 +260,7 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
                           {isBot
                             ? (
                               <span className="tag tag--bot" title={t(`bot.difficulty.${botDifficulty ?? 'medium'}`)}>
-                                {t('bot.badge')}
+                                {`${t('bot.badge')} · ${t(`bot.difficulty.${botDifficulty ?? 'medium'}`)}`}
                               </span>
                             )
                             : null}

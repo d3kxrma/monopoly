@@ -287,6 +287,7 @@
     "log.paidDebt": "{name} settles their debt of {price}.",
     "log.paidMortgageFee": "{name} pays the 10% mortgage transfer fee ({price}) for \"{tile}\".",
     "log.tradeProposed": "{name} proposes a trade to {target}.",
+    "log.tradeDeclined": "{name} declined a trade from {target}.",
     "log.tradeCompleted": "{name} and {target} completed a trade!",
     "log.disqualified": "{name} was disqualified for prolonged absence, all properties return to the bank!",
     "log.wins": "{name} wins the game!",

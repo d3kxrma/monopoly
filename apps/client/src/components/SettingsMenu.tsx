@@ -85,6 +85,7 @@ export default function SettingsMenu() {
                     <span className="fx-toggle">
                       <input
                         type="checkbox"
+                        name="settings-effects"
                         checked={effectsEnabled}
                         onChange={(e) => setEffectsOn(e.target.checked)}
                       />
@@ -99,6 +100,7 @@ export default function SettingsMenu() {
                     <span className="fx-toggle">
                       <input
                         type="checkbox"
+                        name="settings-sfx"
                         checked={!muted}
                         onChange={(e) => {
                           soundManager.unlock();
@@ -112,6 +114,7 @@ export default function SettingsMenu() {
                     <span className="settings-slider-row__label">{t('settings.sfxVolume')}</span>
                     <input
                       className="settings-slider"
+                      name="settings-sfx-volume"
                       type="range"
                       min={0}
                       max={1}
@@ -133,6 +136,7 @@ export default function SettingsMenu() {
                     <span className="fx-toggle">
                       <input
                         type="checkbox"
+                        name="settings-music"
                         checked={!musicMuted}
                         onChange={(e) => {
                           soundManager.unlock();
@@ -146,6 +150,7 @@ export default function SettingsMenu() {
                     <span className="settings-slider-row__label">{t('settings.musicVolume')}</span>
                     <input
                       className="settings-slider"
+                      name="settings-music-volume"
                       type="range"
                       min={0}
                       max={1}

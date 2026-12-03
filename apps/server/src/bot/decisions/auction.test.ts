@@ -200,4 +200,47 @@ describe('bot auction decision engine', () => {
     const winLog = room.state.boardState.logs.find((l) => l.key === 'log.wonAuction');
     expect(winLog?.params).toMatchObject({ tile: 16, price: 1 });
   });
+
+  it('logs a bot pass only once per auction even when later bids reset auction.passed', () => {
+    const roomId = 'AUC-SILENT-REPASS';
+    const { io } = makeIo(roomId, 0);
+    const room = createBotRoom(roomId, 'easy', 'hard');
+    room.state.players['human-1'] = {
+      name: 'Human',
+      currentTile: 0,
+      color: 'green',
+      accountBalance: 1500,
+      isJail: false,
+      jailRounds: 0,
+      getOutOfJailCards: 0,
+    };
+    room.state.boardState.players.push('human-1');
+
+    // Tile 9 (Burford Vale, $120): easy bot maxBid = 84.
+    beginAuction(io, room, 9);
+    const auction = room.state.boardState.auction!;
+    auction.phase = 'bidding';
+    auction.active = ['bot-1', 'bot-2', 'human-1'];
+    auction.highestBid = 90;
+    auction.highestBidder = 'bot-2';
+    auction.passed = [];
+
+    // First pass by easy bot logs once.
+    expect(executeBotAuctionStep(io, room, 'bot-1')).toBe(true);
+    expect(auction.passed).toContain('bot-1');
+    expect(
+      room.state.boardState.logs.filter((l) => l.key === 'log.passedBid' && l.params?.name === 'Bot One'),
+    ).toHaveLength(1);
+
+    // Human raises the bid (which clears auction.passed): easy bot re-passes silently without duplicate log.
+    auction.highestBid = 110;
+    auction.highestBidder = 'human-1';
+    auction.passed = [];
+
+    expect(executeBotAuctionStep(io, room, 'bot-1')).toBe(true);
+    expect(auction.passed).toContain('bot-1');
+    expect(
+      room.state.boardState.logs.filter((l) => l.key === 'log.passedBid' && l.params?.name === 'Bot One'),
+    ).toHaveLength(1);
+  });
 });

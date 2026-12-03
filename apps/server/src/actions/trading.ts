@@ -153,6 +153,8 @@ export const executeDeclineTrade = (
     recordRejectedTrade(room, trade.fromPlayerId, trade.toPlayerId, trade.offer, trade.request);
   }
   const declinerName = state.players[playerId]?.name ?? trade.toPlayerName;
+  const proposerName = state.players[trade.fromPlayerId]?.name ?? trade.fromPlayerName;
+  sendToLog(state, 'log.tradeDeclined', { name: declinerName, target: proposerName });
   io.to(trade.fromPlayerId).emit('trade declined', { tradeId, otherPlayerName: declinerName });
   broadcastRoomUpdate(io, room);
   return undefined;

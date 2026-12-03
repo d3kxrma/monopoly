@@ -9,7 +9,7 @@ import {
 import { isRoomEmpty } from '../socket/offline';
 import type { AppServer } from '../socket/types';
 import { getBotConfig, isBotControlled } from './config';
-import { executeBotAuctionStep } from './decisions/auction';
+import { executeBotAuctionStep, hasBotPassedInAuction } from './decisions/auction';
 import { executeBotIncomingTradeStep } from './decisions/trading';
 import { executeBotTurnStep } from './decisions/turn';
 import { getOrInitBotTurnState } from './memory';
@@ -173,6 +173,10 @@ const computeDelayMs = (room: Room, botId: string, task: BotTask): number => {
   if (task.kind === 'auction') {
     if (task.phase === 'preparing') {
       return waitMs + randomInRange(800, 2000);
+    }
+    // Bot already dropped out of this auction: re-pass immediately on new bids.
+    if (hasBotPassedInAuction(room.state.boardState.auction, botId)) {
+      return 0;
     }
     return waitMs + randomInRange(1000, 2500);
   }

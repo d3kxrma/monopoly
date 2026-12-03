@@ -287,6 +287,7 @@
     "log.paidDebt": "{name} погашає борг {price}.",
     "log.paidMortgageFee": "{name} сплачує 10% комісію ({price}) за перехід заставленої ділянки «{tile}».",
     "log.tradeProposed": "{name} пропонує обмін гравцю {target}.",
+    "log.tradeDeclined": "{name} відхилив обмін від {target}.",
     "log.tradeCompleted": "{name} і {target} завершили обмін!",
     "log.disqualified": "{name} дискваліфіковано за тривалу відсутність, уся власність знову у продажу!",
     "log.wins": "{name} перемагає у грі!",

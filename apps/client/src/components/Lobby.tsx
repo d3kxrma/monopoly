@@ -88,6 +88,7 @@ export default function Lobby() {
                           ? (
                             <select
                               className="lobby__bot-select"
+                              name={`bot-difficulty-${id}`}
                               aria-label={`${t('bot.difficulty.label')}: ${name}`}
                               value={difficulty}
                               onChange={(e) => (

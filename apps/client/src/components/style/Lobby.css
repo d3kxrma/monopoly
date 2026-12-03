@@ -2,9 +2,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   width: 100%;
   max-width: 30rem;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
   text-align: center;
 }
 
@@ -39,18 +42,25 @@
 
 .lobby__players {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-2);
   width: 100%;
   max-width: 22rem;
+  min-height: 0;
+  padding-right: 0.15rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
 .lobby__player {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
-  min-height: 2.35rem;
+  min-height: 2.15rem;
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
   border: 1.5px solid transparent;
   border-radius: var(--radius-full);
@@ -163,6 +173,7 @@
 
 .lobby__actions {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);

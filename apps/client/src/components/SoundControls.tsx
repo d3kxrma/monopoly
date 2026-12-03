@@ -33,6 +33,7 @@ export default function SoundControls() {
       </button>
       <input
         className="sound-controls__slider"
+        name="sound-volume"
         type="range"
         min={0}
         max={1}

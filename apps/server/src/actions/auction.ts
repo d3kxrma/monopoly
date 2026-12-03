@@ -172,11 +172,13 @@ export const executePlaceBid = (
   return undefined;
 };
 
-// Decline to bid (for now).
+// Decline to bid (for now). Pass `silent = true` when a bot re-passes after
+// already dropping out of this auction so the log isn't spammed on every bid.
 export const executePassBid = (
   io: AppServer,
   room: Room,
   playerId: string,
+  silent = false,
 ): string | undefined => {
   const { state } = room;
   const { auction } = state.boardState;
@@ -187,7 +189,9 @@ export const executePassBid = (
   if (!auction.active.includes(playerId)) return 'rejected.notInAuction';
   if (auction.highestBidder === playerId) return 'rejected.youLead';
   if (!auction.passed.includes(playerId)) auction.passed.push(playerId);
-  sendToLog(state, 'log.passedBid', { name: player.name, tile: auction.tileID });
+  if (!silent) {
+    sendToLog(state, 'log.passedBid', { name: player.name, tile: auction.tileID });
+  }
   const stillToAct = auction.active.filter(
     (id) => id !== auction.highestBidder && !auction.passed.includes(id),
   );

@@ -1,4 +1,4 @@
-import type { GameState, LoadedPack } from '@monopoly/shared';
+import type { Auction, GameState, LoadedPack } from '@monopoly/shared';
 import {
   executeDeclineAuction,
   executeJoinAuction,
@@ -14,6 +14,27 @@ import {
   wouldBlockOpponentMonopoly,
   wouldCompleteMonopoly,
 } from '../valuation';
+
+// Track bots that have already passed once in a given auction instance so
+// subsequent bids (which reset `auction.passed`) trigger an immediate, silent
+// re-pass instead of repeating the pass log entry and adding extra delay.
+const passedBotsByAuction = new WeakMap<Auction, Set<string>>();
+
+export const hasBotPassedInAuction = (
+  auction: Auction | null | undefined,
+  botId: string,
+): boolean => (
+  Boolean(auction && passedBotsByAuction.get(auction)?.has(botId))
+);
+
+const markBotPassedInAuction = (auction: Auction, botId: string): void => {
+  let set = passedBotsByAuction.get(auction);
+  if (!set) {
+    set = new Set();
+    passedBotsByAuction.set(auction, set);
+  }
+  set.add(botId);
+};
 
 export interface BotAuctionOptions {
   random?: () => number;
@@ -116,5 +137,7 @@ export const executeBotAuctionStep = (
     return executePlaceBid(io, room, botId, nextBid) === undefined;
   }
 
-  return executePassBid(io, room, botId) === undefined;
+  const alreadyPassed = hasBotPassedInAuction(auction, botId);
+  markBotPassedInAuction(auction, botId);
+  return executePassBid(io, room, botId, alreadyPassed) === undefined;
 };

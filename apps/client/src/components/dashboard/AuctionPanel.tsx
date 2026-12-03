@@ -201,6 +201,7 @@ export default function AuctionPanel({ tokensSettled = true }: { tokensSettled?:
                     >
                       <input
                         className="field"
+                        name="auction-bid"
                         type="number"
                         min={auction.highestBid + 1}
                         value={bidInput || ''}

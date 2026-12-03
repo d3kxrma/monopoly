@@ -102,6 +102,9 @@ describe('bot trading decision engine', () => {
     const tradeId1 = room.state.boardState.pendingTrades![0].id;
     expect(executeBotIncomingTradeStep(io, room, 'bot-1', tradeId1)).toBe(true);
     expect(room.state.boardState.ownedProps[1].id).toBe('bot-1');
+    expect(room.state.boardState.logs.some(
+      (l) => l.key === 'log.tradeDeclined' && l.params?.name === 'Bot One' && l.params?.target === 'Alice',
+    )).toBe(true);
 
     // Human asks medium bot for tile 3 ($60) for $10.
     expect(executeProposeTrade(io, room, 'human-1', {
