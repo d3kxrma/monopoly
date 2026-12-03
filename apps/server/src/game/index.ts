@@ -41,6 +41,7 @@ export {
   applyCard,
   resolveIncomeTax,
   resolveTile,
+  resolvePendingCardDraw,
   handleRoll,
   handleJailRoll,
   type ResolveTileOptions,

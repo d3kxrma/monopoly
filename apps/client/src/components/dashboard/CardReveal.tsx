@@ -12,14 +12,20 @@ import { FX } from '../../effects/config';
 // How long a drawn card stays up unless it is dismissed.
 const SHOW_MS = 6000;
 
-// Shows a drawn Chance / Community Chest card to everyone. The server only logs
-// cards, so this watches the log for new ones, once the tokens have settled.
-export default function CardReveal({ tokensSettled }: { tokensSettled: boolean }) {
-  const { state } = useContext(stateContext);
+// Shows a clickable face-down Chance / Community Chest prompt when the active
+// player lands on a card tile, and reveals drawn cards to everyone once tokens settle.
+export default function CardReveal({
+  tokensSettled,
+  tokenArrived = tokensSettled,
+}: {
+  tokensSettled: boolean;
+  tokenArrived?: boolean;
+}) {
+  const { state, socketFunctions, playerId } = useContext(stateContext);
   const { chanceCards, chestCards } = useActivePack();
   const cardTask = (key: string): string | undefined => [...chanceCards, ...chestCards]
     .find(card => card.id === key || card.message === key)?.task;
-  const { modalMotion } = useModalMotion();
+  const { backdropMotion, modalMotion } = useModalMotion();
   // With effects on, the card turns over with a soft glow.
   const flip = useEffectsOn() && !document.hidden;
   const cardMotion = flip
@@ -49,27 +55,57 @@ export default function CardReveal({ tokensSettled }: { tokensSettled: boolean }
     return () => clearTimeout(timer);
   }, [shown]);
 
+  const pendingDraw = state.loaded && tokenArrived && state.turnInfo.pendingCardDraw?.playerId === playerId
+    ? state.turnInfo.pendingCardDraw
+    : null;
+
   return (
     <AnimatePresence>
-      {shown
+      {pendingDraw
         ? (
-          <div key="card-modal" className="modal__overlay modal__overlay--passive">
-            <motion.div className={`modal__card${flip ? ' card--glow' : ''}`} role="status" {...cardMotion}>
+          <motion.div key="card-draw-prompt" className="modal__overlay" {...backdropMotion}>
+            <motion.div
+              className="modal__card"
+              role="dialog"
+              aria-label={t(pendingDraw.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
+              {...modalMotion}
+            >
               <h2 className="modal__title">
-                <Icon name="chance" />
-                {t('cardReveal.title', { name: shown.params.name })}
+                <Icon name={pendingDraw.deckType === 'chance' ? 'chance' : 'chest'} />
+                {t(pendingDraw.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
               </h2>
-              <p className="modal__text">{cardText(String(shown.params.card))}</p>
-              {cardTask(String(shown.params.card))
-                ? <p className="card__task" title={t('cardReveal.task')}>{cardTask(String(shown.params.card))}</p>
-                : null}
+              <p className="modal__hint">{t('cardDraw.hint')}</p>
               <div className="modal__actions">
-                <button type="button" className="btn" onClick={() => setShown(null)}>{t('cardReveal.ok')}</button>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--big"
+                  onClick={() => socketFunctions.drawCard()}
+                >
+                  {t('cardDraw.btn')}
+                </button>
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )
-        : null}
+        : shown
+          ? (
+            <div key="card-modal" className="modal__overlay modal__overlay--passive">
+              <motion.div className={`modal__card${flip ? ' card--glow' : ''}`} role="status" {...cardMotion}>
+                <h2 className="modal__title">
+                  <Icon name="chance" />
+                  {t('cardReveal.title', { name: shown.params.name })}
+                </h2>
+                <p className="modal__text">{cardText(String(shown.params.card))}</p>
+                {cardTask(String(shown.params.card))
+                  ? <p className="card__task" title={t('cardReveal.task')}>{cardTask(String(shown.params.card))}</p>
+                  : null}
+                <div className="modal__actions">
+                  <button type="button" className="btn" onClick={() => setShown(null)}>{t('cardReveal.ok')}</button>
+                </div>
+              </motion.div>
+            </div>
+          )
+          : null}
     </AnimatePresence>
   );
 }

@@ -3,6 +3,7 @@ import {
   eliminatePlayer,
   hasPendingBlockers,
   nextTurn,
+  resolvePendingCardDraw,
   sendToLog,
 } from '../game';
 import { deleteRoom, getRooms, type Room } from '../rooms';
@@ -83,6 +84,16 @@ export function checkOfflineRooms(io: AppServer): void {
 
     if (drainAuctionQueue(io, room)) {
       return;
+    }
+
+    // Auto-draw a pending Chance/Chest card for an offline player so the game cannot stall.
+    const pendingDraw = state.turnInfo.pendingCardDraw;
+    if (pendingDraw) {
+      const pendingPlayer = state.players[pendingDraw.playerId];
+      if (pendingPlayer && isOfflineFor(pendingPlayer, SKIP_TURN_AFTER_MINUTES)) {
+        resolvePendingCardDraw(state, pendingDraw.playerId, room.pack, { decks: room.decks });
+        changed = true;
+      }
     }
 
     const current = state.players[boardState.currentPlayer.id];

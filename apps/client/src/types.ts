@@ -14,6 +14,7 @@ export interface SocketFunctions {
   rollDice: () => void;
   buyProperty: () => void;
   chooseIncomeTax: (choice: 'flat' | 'percent') => void;
+  drawCard: () => void;
   sendChat: (message: string) => void;
   proposeTrade: (proposal: TradeProposalInput) => void;
   acceptTrade: (tradeId: string) => void;

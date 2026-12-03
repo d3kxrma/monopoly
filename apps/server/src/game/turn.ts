@@ -19,6 +19,7 @@ export const hasPendingBlockers = (state: GameState): boolean => (
   || Boolean(state.boardState.auction)
   || (state.boardState.auctionQueue?.length ?? 0) > 0
   || Boolean(state.turnInfo.pendingTaxChoice)
+  || Boolean(state.turnInfo.pendingCardDraw)
 );
 
 const chargeReasonToTx = (reason: string): string => {

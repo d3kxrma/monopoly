@@ -300,30 +300,54 @@ export const resolveTile = (
       break;
     case 'chance':
     case 'chest': {
-      const deckType: DeckType = tile.tileType;
-      const card = options.decks
-        ? drawCard(options.decks, deckType, pack)
-        : (() => {
-            const deck = deckType === 'chance' ? pack.chanceCards : pack.chestCards;
-            return deck[Math.floor(Math.random() * deck.length)];
-          })();
-      applyCard(state, playerId, card, pack, deckType);
-      // A card that moves the player (other than to jail) plays out the tile
-      // they land on: rent, an offer to buy, tax or another card.
-      if (!card.goToJail && player.currentTile !== currentTile && !hasPendingBlockers(state)) {
-        resolveTile(state, playerId, diceResult, pack, {
-          ...options,
-          rentMultiplier: card.rentMultiplier,
-        });
-      } else {
-        nextTurn(state);
-      }
+      state.turnInfo.pendingCardDraw = {
+        playerId,
+        deckType: tile.tileType,
+      };
       break;
     }
     default:
       nextTurn(state);
       break;
   }
+};
+
+// Draw and apply the pending Chance / Community Chest card for `playerId`.
+export const resolvePendingCardDraw = (
+  state: GameState,
+  playerId: string,
+  pack: LoadedPack = defaultPack,
+  options: ResolveTileOptions = {},
+): string | undefined => {
+  const pending = state.turnInfo.pendingCardDraw;
+  if (!pending) return 'rejected.noCardDraw';
+  if (pending.playerId !== playerId) return 'rejected.notYourTurn';
+  const player = state.players[playerId];
+  if (!player) return 'rejected.noCardDraw';
+
+  const { deckType } = pending;
+  const originTile = player.currentTile;
+  state.turnInfo.pendingCardDraw = undefined;
+
+  const card = options.decks
+    ? drawCard(options.decks, deckType, pack)
+    : (() => {
+        const deck = deckType === 'chance' ? pack.chanceCards : pack.chestCards;
+        return deck[Math.floor(Math.random() * deck.length)];
+      })();
+
+  applyCard(state, playerId, card, pack, deckType);
+
+  const diceResult = state.boardState.diceValue.dice1 + state.boardState.diceValue.dice2;
+  if (!card.goToJail && player.currentTile !== originTile && !hasPendingBlockers(state)) {
+    resolveTile(state, playerId, diceResult, pack, {
+      ...options,
+      rentMultiplier: card.rentMultiplier,
+    });
+  } else {
+    nextTurn(state);
+  }
+  return undefined;
 };
 
 // Resolve a normal roll: move and resolve the landed tile. A double earns another

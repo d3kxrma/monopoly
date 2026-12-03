@@ -200,6 +200,11 @@ export interface TurnInfo {
   doubles?: number;
   // True when the current player landed on Income Tax and must choose flat vs 10%.
   pendingTaxChoice?: boolean;
+  // Set when the active player landed on Chance/Community Chest and must click to draw.
+  pendingCardDraw?: {
+    playerId: string;
+    deckType: 'chance' | 'chest';
+  };
 }
 
 // A live auction for a property the current player declined to buy. Any active

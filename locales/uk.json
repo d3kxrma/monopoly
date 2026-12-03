@@ -139,6 +139,11 @@
     "cardReveal.task": "Задача",
     "cardReveal.ok": "Зрозуміло",
 
+    "cardDraw.titleChance": "Шанс",
+    "cardDraw.titleChest": "Скарбниця",
+    "cardDraw.hint": "Натисніть, щоб витягнути та відкрити картку.",
+    "cardDraw.btn": "Витягнути картку",
+
     "market.title": "Відкритий ринок",
     "market.seller": "Продавець: {name}",
     "market.buy": "Купити",
@@ -300,6 +305,7 @@
     "rejected.needMorePlayers": "Для початку гри потрібно щонайменше 2 гравці.",
     "rejected.resolvePending": "Спершу завершіть очікувані дії (борг, податок, комісію за заставу або аукціон).",
     "rejected.noTaxChoice": "Зараз немає вибору податку на дохід.",
+    "rejected.noCardDraw": "Зараз немає картки, яку потрібно витягнути.",
     "rejected.noDebt": "У вас немає активного боргу.",
     "rejected.noMortgageDecision": "Немає заставленої ділянки, що очікує рішення.",
     "rejected.invalidTrade": "Некоректний партнер для обміну.",

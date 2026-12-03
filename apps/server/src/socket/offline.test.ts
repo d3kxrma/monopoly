@@ -164,4 +164,21 @@ describe('checkOfflineRooms', () => {
 
     expect(getRoom(roomId)).toBeDefined();
   });
+
+  it('auto-resolves pendingCardDraw for an offline player so the game cannot stall', () => {
+    const { io, roomEmit } = makeIo();
+    const roomId = 'TEST-OFFLINE-CARD-DRAW';
+    const room = setupRoom(roomId);
+    room.state.players.p1.currentTile = 7;
+    room.state.players.p1.disconnectedAt = Date.now() - 61 * 1000;
+    room.state.turnInfo.pendingCardDraw = { playerId: 'p1', deckType: 'chance' };
+    room.decks.chance = [{ message: 'Auto draw bonus', reward: 50 }];
+
+    checkOfflineRooms(io);
+
+    expect(room.state.turnInfo.pendingCardDraw).toBeUndefined();
+    expect(room.state.players.p1.accountBalance).toBe(1550);
+    expect(room.state.boardState.currentPlayer.id).toBe('p2');
+    expect(roomEmit).toHaveBeenCalled();
+  });
 });

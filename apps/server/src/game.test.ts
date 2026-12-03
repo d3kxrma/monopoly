@@ -27,6 +27,7 @@ import {
   applyCard,
   resolveIncomeTax,
   resolveTile,
+  resolvePendingCardDraw,
   nextTurn,
   checkBalance,
   chargePlayer,
@@ -440,6 +441,7 @@ describe('card moves', () => {
     own(state, 39, 'p2');
     drawChance(card => card.moveToTile === 39);
     resolveTile(state, 'p1', 7);
+    resolvePendingCardDraw(state, 'p1');
     expect(state.players.p1.currentTile).toBe(39);
     // Tile 39 has a base rent of 50.
     expect(state.players.p1.accountBalance).toBe(1450);
@@ -452,6 +454,7 @@ describe('card moves', () => {
     addPlayer(state, 'p2');
     drawChance(card => card.moveBy === -3);
     resolveTile(state, 'p1', 7);
+    resolvePendingCardDraw(state, 'p1');
     expect(state.players.p1.currentTile).toBe(4);
     // Tile 4 is Income Tax: pauses for flat vs 10% choice, then passes turn once chosen.
     expect(state.turnInfo.pendingTaxChoice).toBe(true);
@@ -462,6 +465,7 @@ describe('card moves', () => {
     state.boardState.currentPlayer.id = 'p1';
     state.players.p1.currentTile = 22;
     resolveTile(state, 'p1', 7);
+    resolvePendingCardDraw(state, 'p1');
     expect(state.players.p1.currentTile).toBe(24);
     expect(state.turnInfo.canBuyProp).toBe(true);
     expect(state.boardState.currentPlayer.id).toBe('p1');
@@ -473,6 +477,7 @@ describe('card moves', () => {
     addPlayer(state, 'p2');
     drawChance(card => Boolean(card.goToJail));
     resolveTile(state, 'p1', 7);
+    resolvePendingCardDraw(state, 'p1');
     expect(state.players.p1.isJail).toBe(true);
     expect(state.boardState.currentPlayer.id).toBe('p2');
   });
@@ -783,6 +788,7 @@ describe('classic Monopoly rules', () => {
     const nearestRail = defaultPack.chanceCards.find((c) => c.moveToNearest === 'railroad')!;
     const decks = { chance: [nearestRail], chest: [...defaultPack.chestCards] };
     resolveTile(state, 'p1', 6, defaultPack, { decks });
+    resolvePendingCardDraw(state, 'p1', defaultPack, { decks });
 
     expect(state.players.p1.currentTile).toBe(5);
     // +200 for passing GO, -100 for 2x railroad rent = +100 net.
@@ -799,6 +805,10 @@ describe('classic Monopoly rules', () => {
     const nearestUtil = defaultPack.chanceCards.find((c) => c.moveToNearest === 'company')!;
     const decks = { chance: [nearestUtil], chest: [...defaultPack.chestCards] };
     resolveTile(state, 'p1', 4, defaultPack, {
+      decks,
+      rollFn: () => ({ dice1: 4, dice2: 5 }), // 9 * 10 = 90
+    });
+    resolvePendingCardDraw(state, 'p1', defaultPack, {
       decks,
       rollFn: () => ({ dice1: 4, dice2: 5 }), // 9 * 10 = 90
     });
@@ -1135,5 +1145,40 @@ describe('per-player transaction history', () => {
     } finally {
       deleteRoom(roomId);
     }
+  });
+});
+
+describe('click-to-draw Chance and Community Chest cards', () => {
+  it('pauses on pendingCardDraw when landing on Chance/Chest without changing balance or position yet', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { name: 'Alice', currentTile: 7, accountBalance: 1500 });
+    addPlayer(state, 'p2', { name: 'Bob', currentTile: 0, accountBalance: 1500 });
+
+    resolveTile(state, 'p1', 7, defaultPack);
+
+    expect(state.turnInfo.pendingCardDraw).toEqual({ playerId: 'p1', deckType: 'chance' });
+    expect(state.players.p1.accountBalance).toBe(1500);
+    expect(state.players.p1.currentTile).toBe(7);
+    expect(state.boardState.currentPlayer.id).toBe('p1');
+  });
+
+  it('rejects non-active player calling drawCard and applies card + advances turn for active player', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { name: 'Alice', currentTile: 7, accountBalance: 1500 });
+    addPlayer(state, 'p2', { name: 'Bob', currentTile: 0, accountBalance: 1500 });
+    const decks = createDecks(defaultPack);
+    decks.chance = [{ message: 'Test reward', reward: 150 }];
+
+    resolveTile(state, 'p1', 7, defaultPack, { decks });
+
+    // Non-active player rejected
+    expect(resolvePendingCardDraw(state, 'p2', defaultPack, { decks })).toBe('rejected.notYourTurn');
+    expect(state.turnInfo.pendingCardDraw).toEqual({ playerId: 'p1', deckType: 'chance' });
+
+    // Active player draws card -> applies effect, clears pendingCardDraw, advances turn
+    expect(resolvePendingCardDraw(state, 'p1', defaultPack, { decks })).toBeUndefined();
+    expect(state.turnInfo.pendingCardDraw).toBeUndefined();
+    expect(state.players.p1.accountBalance).toBe(1650);
+    expect(state.boardState.currentPlayer.id).toBe('p2');
   });
 });

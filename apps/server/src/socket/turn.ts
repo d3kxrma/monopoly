@@ -7,6 +7,7 @@ import {
   handleJailRoll,
   hasPendingBlockers,
   resolveIncomeTax,
+  resolvePendingCardDraw,
   payDebt,
   resolveBankruptcy,
   resolveMortgageDecision,
@@ -104,6 +105,16 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
     sendToLog(state, 'log.bought', { name, tile: currentTile });
     logNewMonopolies(state, socket.data.playerId, [currentTile], room.pack);
     nextTurn(state);
+    io.to(room.id).emit('update', state);
+  });
+
+  // Draw and apply a pending Chance / Community Chest card.
+  socket.on('draw card', () => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    const err = resolvePendingCardDraw(state, socket.data.playerId, room.pack, { decks: room.decks });
+    if (err) { reject(socket, err); return; }
     io.to(room.id).emit('update', state);
   });
 

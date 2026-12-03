@@ -37,7 +37,7 @@ export default function Dashboard() {
       <MortgageDecisionModal />
       <TradeModal />
       <AuctionPanel />
-      <CardReveal tokensSettled={tokensSettled} />
+      <CardReveal tokensSettled={tokensSettled} tokenArrived={tokenArrived} />
       <WinnerBanner />
     </>
   );

@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import './style/Log.css';
 import type { LogEntry } from '@monopoly/shared';
 import stateContext from '../internal';
+import displayPositionsContext from '../displayPositionsContext';
 import Disc from './Disc';
 import Icon from './Icon';
 import { formatMoney } from './dashboard/format';
@@ -57,13 +58,23 @@ const lineClass = (key: string): string => {
 
 export default function Log() {
   const { state, socketFunctions } = useContext(stateContext);
+  const { moving } = useContext(displayPositionsContext);
   const reduced = useReducedMotion() ?? false;
   const [chat, setChat] = useState('');
+  const [shownLogs, setShownLogs] = useState<LogEntry[]>(state.boardState.logs);
   const scrollRef = useRef<HTMLElement>(null);
+
+  // Buffer newly arrived log entries until tokens finish walking so the log
+  // does not spoil the landing outcome before the movement animation completes.
+  useEffect(() => {
+    if (moving.length === 0 || shownLogs.length === 0) {
+      setShownLogs(state.boardState.logs);
+    }
+  }, [moving.length, state.boardState.logs, shownLogs.length]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [state.boardState.logs]);
+  }, [shownLogs]);
 
   const sendChat = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -77,7 +88,7 @@ export default function Log() {
       <h2 className="panel__title">{t('log.title')}</h2>
       <section ref={scrollRef} className="log__list">
         {state.loaded
-          ? state.boardState.logs.map((e, i) => (
+          ? shownLogs.map((e, i) => (
             <motion.p
               key={i}
               className={lineClass(e.key)}
