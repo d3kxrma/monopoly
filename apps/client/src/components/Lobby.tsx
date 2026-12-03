@@ -4,6 +4,7 @@ import stateContext from '../internal';
 import { useActivePack } from '../packStore';
 import Disc from './Disc';
 import Icon from './Icon';
+import SoundControls from './SoundControls';
 import './style/Lobby.css';
 
 // Fills the middle of the board until the game starts.
@@ -91,6 +92,7 @@ export default function Lobby() {
       <p className="lobby__hint">
         {plural(playerIds.length, 'plural.player')} (2–8)
       </p>
+      <SoundControls />
     </section>
   );
 }

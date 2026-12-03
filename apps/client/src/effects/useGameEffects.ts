@@ -4,6 +4,7 @@ import type { AppSocket } from '../types';
 import {
   canPlay, playEffect, playerColor, tokenRect, middle, setQuiet,
 } from './effects';
+import { playSound } from '../sound/soundManager';
 
 // Effects waiting for the tokens to land, at most this many (oldest dropped).
 const MAX_PENDING = 30;
@@ -44,13 +45,14 @@ export default function useGameEffects(state: GameState, socket: AppSocket, movi
     seenLogs.current = logs.length;
     const before = previous.current;
     previous.current = state;
-    if (first || resync.current || !before || !canPlay()) {
+    if (first || resync.current || !before) {
       resync.current = false;
       setQuiet(false);
       pending.current = [];
       rememberTokens();
       return;
     }
+    const visualsOn = canPlay();
 
     const players = { ...before.players, ...state.players };
     const idOf = (name: unknown): string | undefined => {
@@ -69,41 +71,87 @@ export default function useGameEffects(state: GameState, socket: AppSocket, movi
       const player = idOf(params.name);
       switch (key) {
         case 'log.rolled':
-          playEffect('dice', { double: state.boardState.diceValue.dice1 === state.boardState.diceValue.dice2 });
+          playSound('dice');
+          if (visualsOn) playEffect('dice', { double: state.boardState.diceValue.dice1 === state.boardState.diceValue.dice2 });
           break;
         case 'log.bought':
+          later(() => {
+            playSound('buy');
+            if (visualsOn) playEffect('buy', { cell: tile, player });
+          });
+          break;
         case 'log.wonAuction':
-          later(() => playEffect('buy', { cell: tile, player }));
+          later(() => {
+            playSound('auctionWin');
+            if (visualsOn) playEffect('buy', { cell: tile, player });
+          });
+          break;
+        case 'log.bid':
+          playSound('bid');
+          break;
+        case 'log.passedStart':
+          later(() => playSound('collect'));
+          break;
+        case 'log.paidTax':
+          later(() => playSound('pay'));
           break;
         case 'log.paidRent':
         case 'log.paidRailroads':
-          later(() => playEffect('rent', { player, to: idOf(params.owner), amount: Number(params.price) }));
+          later(() => {
+            playSound('pay');
+            if (visualsOn) playEffect('rent', { player, to: idOf(params.owner), amount: Number(params.price) });
+          });
+          break;
+        case 'log.card':
+          later(() => playSound('card'));
+          break;
+        case 'log.monopolyCompleted':
+          later(() => playSound('monopoly'));
           break;
         case 'log.builtHouse':
         case 'log.builtHotel':
-          later(() => playEffect('build', { cell: tile, hotel: key === 'log.builtHotel' }));
+          later(() => {
+            playSound('build');
+            if (visualsOn) playEffect('build', { cell: tile, hotel: key === 'log.builtHotel' });
+          });
           break;
         case 'log.mortgaged':
-          later(() => playEffect('mortgage', { cell: tile }));
+          later(() => {
+            playSound('collect');
+            if (visualsOn) playEffect('mortgage', { cell: tile });
+          });
           break;
         case 'log.unmortgaged':
-          later(() => playEffect('unmortgage', { cell: tile }));
+          later(() => {
+            playSound('pay');
+            if (visualsOn) playEffect('unmortgage', { cell: tile });
+          });
           break;
         case 'log.privateSale':
         case 'log.boughtFrom':
-          later(() => playEffect('trade', { cell: tile, player, to: idOf(params.seller) }));
+        case 'log.tradeCompleted':
+          later(() => {
+            playSound('collect');
+            if (visualsOn && key !== 'log.tradeCompleted') {
+              playEffect('trade', { cell: tile, player, to: idOf(params.seller) });
+            }
+          });
           break;
-        case 'log.bankrupt': {
+        case 'log.bankrupt':
+        case 'log.bankruptToPlayer': {
           const rect = player ? lastTokens.current[player] : undefined;
           const cells = Object.keys(before.boardState.ownedProps)
             .map(Number)
             .filter(cell => before.boardState.ownedProps[cell].id === player);
-          if (player && rect) {
-            const at = middle(rect);
-            later(() => playEffect('bankrupt', {
-              player, x: at.x, y: at.y, color: playerColor(players[player].color), cells,
-            }));
-          }
+          later(() => {
+            playSound('bankrupt');
+            if (visualsOn && player && rect) {
+              const at = middle(rect);
+              playEffect('bankrupt', {
+                player, x: at.x, y: at.y, color: playerColor(players[player].color), cells,
+              });
+            }
+          });
           break;
         }
         default:
@@ -116,10 +164,18 @@ export default function useGameEffects(state: GameState, socket: AppSocket, movi
       const was = before.players[id]?.isJail;
       const is = state.players[id].isJail;
       if (was === undefined || was === is) return;
-      later(() => playEffect(is ? 'jail' : 'free', { player: id }));
+      later(() => {
+        if (is) playSound('jail');
+        if (visualsOn) playEffect(is ? 'jail' : 'free', { player: id });
+      });
     });
 
-    if (state.boardState.winner && !before.boardState.winner) later(() => playEffect('win'));
+    if (state.boardState.winner && !before.boardState.winner) {
+      later(() => {
+        playSound('victory');
+        if (visualsOn) playEffect('win');
+      });
+    }
     rememberTokens();
     // Runs once per new state from the server.
     // eslint-disable-next-line react-hooks/exhaustive-deps

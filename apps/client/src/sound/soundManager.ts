@@ -1,0 +1,244 @@
+export type SoundName =
+  | 'dice'
+  | 'step'
+  | 'buy'
+  | 'pay'
+  | 'collect'
+  | 'card'
+  | 'build'
+  | 'jail'
+  | 'bid'
+  | 'auctionWin'
+  | 'monopoly'
+  | 'bankrupt'
+  | 'victory';
+
+export const SOUND_VOLUME_KEY = 'soundVolume';
+export const SOUND_MUTED_KEY = 'soundMuted';
+export const DEFAULT_VOLUME = 0.6;
+
+export interface SoundStorage {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+}
+
+export interface SoundSnapshot {
+  volume: number;
+  muted: boolean;
+}
+
+export const clampVolume = (value: number): number => {
+  if (!Number.isFinite(value)) return DEFAULT_VOLUME;
+  return Math.min(1, Math.max(0, value));
+};
+
+function getDefaultStorage(): SoundStorage | undefined {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+interface ToneSpec {
+  freq: number;
+  duration: number;
+  delay?: number;
+  type?: OscillatorType;
+  gain?: number;
+}
+
+const SOUND_PATTERNS: Record<SoundName, ToneSpec[]> = {
+  dice: [
+    { freq: 260, duration: 0.05, delay: 0, type: 'triangle', gain: 0.3 },
+    { freq: 340, duration: 0.05, delay: 0.05, type: 'triangle', gain: 0.28 },
+    { freq: 420, duration: 0.06, delay: 0.1, type: 'triangle', gain: 0.25 },
+  ],
+  step: [{ freq: 520, duration: 0.035, type: 'sine', gain: 0.18 }],
+  buy: [
+    { freq: 523, duration: 0.08, delay: 0, type: 'sine', gain: 0.3 },
+    { freq: 659, duration: 0.12, delay: 0.07, type: 'sine', gain: 0.32 },
+  ],
+  pay: [
+    { freq: 360, duration: 0.09, delay: 0, type: 'sine', gain: 0.28 },
+    { freq: 260, duration: 0.14, delay: 0.08, type: 'sine', gain: 0.26 },
+  ],
+  collect: [
+    { freq: 587, duration: 0.07, delay: 0, type: 'sine', gain: 0.28 },
+    { freq: 880, duration: 0.13, delay: 0.06, type: 'sine', gain: 0.3 },
+  ],
+  card: [
+    { freq: 440, duration: 0.06, delay: 0, type: 'triangle', gain: 0.24 },
+    { freq: 660, duration: 0.09, delay: 0.05, type: 'triangle', gain: 0.24 },
+  ],
+  build: [
+    { freq: 330, duration: 0.07, delay: 0, type: 'square', gain: 0.18 },
+    { freq: 440, duration: 0.09, delay: 0.07, type: 'square', gain: 0.18 },
+  ],
+  jail: [
+    { freq: 220, duration: 0.14, delay: 0, type: 'sawtooth', gain: 0.2 },
+    { freq: 165, duration: 0.2, delay: 0.12, type: 'sawtooth', gain: 0.2 },
+  ],
+  bid: [{ freq: 620, duration: 0.06, type: 'sine', gain: 0.24 }],
+  auctionWin: [
+    { freq: 523, duration: 0.08, delay: 0, type: 'triangle', gain: 0.3 },
+    { freq: 659, duration: 0.08, delay: 0.08, type: 'triangle', gain: 0.3 },
+    { freq: 784, duration: 0.16, delay: 0.16, type: 'triangle', gain: 0.32 },
+  ],
+  monopoly: [
+    { freq: 523, duration: 0.09, delay: 0, type: 'sine', gain: 0.3 },
+    { freq: 659, duration: 0.09, delay: 0.08, type: 'sine', gain: 0.3 },
+    { freq: 784, duration: 0.09, delay: 0.16, type: 'sine', gain: 0.3 },
+    { freq: 1046, duration: 0.22, delay: 0.24, type: 'sine', gain: 0.34 },
+  ],
+  bankrupt: [
+    { freq: 280, duration: 0.14, delay: 0, type: 'sawtooth', gain: 0.22 },
+    { freq: 210, duration: 0.16, delay: 0.14, type: 'sawtooth', gain: 0.22 },
+    { freq: 140, duration: 0.26, delay: 0.28, type: 'sawtooth', gain: 0.22 },
+  ],
+  victory: [
+    { freq: 523, duration: 0.1, delay: 0, type: 'triangle', gain: 0.3 },
+    { freq: 659, duration: 0.1, delay: 0.1, type: 'triangle', gain: 0.3 },
+    { freq: 784, duration: 0.1, delay: 0.2, type: 'triangle', gain: 0.3 },
+    { freq: 1046, duration: 0.3, delay: 0.3, type: 'triangle', gain: 0.36 },
+  ],
+};
+
+export function createSoundManager(storage: SoundStorage | undefined = getDefaultStorage()) {
+  const loadVolume = (): number => {
+    try {
+      const raw = storage?.getItem(SOUND_VOLUME_KEY);
+      if (raw !== null && raw !== undefined && raw !== '') {
+        return clampVolume(Number(raw));
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+    return DEFAULT_VOLUME;
+  };
+
+  const loadMuted = (): boolean => {
+    try {
+      return storage?.getItem(SOUND_MUTED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  };
+
+  let snapshot: SoundSnapshot = {
+    volume: loadVolume(),
+    muted: loadMuted(),
+  };
+
+  const listeners = new Set<() => void>();
+  let ctx: AudioContext | null = null;
+
+  const notify = () => {
+    listeners.forEach((fn) => fn());
+  };
+
+  const ensureContext = (): AudioContext | null => {
+    if (typeof window === 'undefined') return null;
+    const AudioCtx = window.AudioContext
+      ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!ctx) {
+      try {
+        ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
+    }
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    return ctx;
+  };
+
+  const unlock = () => {
+    ensureContext();
+  };
+
+  const setVolume = (nextVolume: number) => {
+    const clamped = clampVolume(nextVolume);
+    if (clamped === snapshot.volume) return;
+    snapshot = { ...snapshot, volume: clamped };
+    try {
+      storage?.setItem(SOUND_VOLUME_KEY, String(clamped));
+    } catch {
+      // Ignore storage errors.
+    }
+    notify();
+  };
+
+  const setMuted = (nextMuted: boolean) => {
+    const flag = Boolean(nextMuted);
+    if (flag === snapshot.muted) return;
+    snapshot = { ...snapshot, muted: flag };
+    try {
+      storage?.setItem(SOUND_MUTED_KEY, String(flag));
+    } catch {
+      // Ignore storage errors.
+    }
+    notify();
+  };
+
+  const toggleMuted = () => setMuted(!snapshot.muted);
+
+  const getSnapshot = (): SoundSnapshot => snapshot;
+
+  const subscribe = (listener: () => void): (() => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+
+  const play = (name: SoundName) => {
+    if (snapshot.muted || snapshot.volume <= 0) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const audioCtx = ensureContext();
+    if (!audioCtx || audioCtx.state === 'suspended') return;
+
+    const pattern = SOUND_PATTERNS[name];
+    const now = audioCtx.currentTime;
+    pattern.forEach((tone) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const start = now + (tone.delay ?? 0);
+      const peak = (tone.gain ?? 0.25) * snapshot.volume;
+      osc.type = tone.type ?? 'sine';
+      osc.frequency.setValueAtTime(tone.freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak), start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(start);
+      osc.stop(start + tone.duration + 0.02);
+    });
+  };
+
+  return {
+    getSnapshot,
+    setVolume,
+    setMuted,
+    toggleMuted,
+    subscribe,
+    unlock,
+    play,
+  };
+}
+
+export const soundManager = createSoundManager();
+
+// Unlock Web Audio on the first user gesture to respect browser autoplay policies.
+if (typeof window !== 'undefined') {
+  const handleUnlock = () => {
+    soundManager.unlock();
+    window.removeEventListener('pointerdown', handleUnlock);
+    window.removeEventListener('keydown', handleUnlock);
+  };
+  window.addEventListener('pointerdown', handleUnlock, { passive: true });
+  window.addEventListener('keydown', handleUnlock, { passive: true });
+}
+
+export const playSound = (name: SoundName): void => soundManager.play(name);

@@ -6,6 +6,7 @@ import Disc from '../Disc';
 import Icon from '../Icon';
 import EffectsToggle from '../EffectsToggle';
 import LocaleSwitcher from '../LocaleSwitcher';
+import SoundControls from '../SoundControls';
 import { formatTime, plural, t } from '../../i18n';
 import Balance from './Balance';
 import { formatMoney } from './format';
@@ -35,6 +36,7 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
       <div className="players__head">
         <h2 className="panel__title">{t('players.title')}</h2>
         <div className="players__controls">
+          <SoundControls />
           <LocaleSwitcher />
           <EffectsToggle />
         </div>

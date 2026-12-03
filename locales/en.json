@@ -351,6 +351,10 @@
     "effects.toggle": "Effects",
     "effects.title": "Animations and particles on the board",
 
+    "sound.mute": "Mute sound",
+    "sound.unmute": "Unmute sound",
+    "sound.volume": "Sound volume",
+
     "profile.title": "Profile: {name}",
     "profile.balance": "Balance",
     "profile.properties": "Properties",

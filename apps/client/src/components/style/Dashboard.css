@@ -23,6 +23,40 @@
   gap: var(--space-2);
 }
 
+.sound-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sound-controls__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.sound-controls__btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.sound-controls__btn .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.sound-controls__slider {
+  width: 3.75rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* A balance that just changed flashes green (got money) or red (paid). */
 .balance--gain,
 .balance--loss {

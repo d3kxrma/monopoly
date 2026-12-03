@@ -351,6 +351,10 @@
     "effects.toggle": "Ефекти",
     "effects.title": "Анімації й частинки на дошці",
 
+    "sound.mute": "Вимкнути звук",
+    "sound.unmute": "Увімкнути звук",
+    "sound.volume": "Гучність звуку",
+
     "profile.title": "Профіль: {name}",
     "profile.balance": "Баланс",
     "profile.properties": "Власність",
