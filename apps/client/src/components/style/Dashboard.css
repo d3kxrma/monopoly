@@ -170,3 +170,131 @@
     max-height: none;
   }
 }
+
+/* Debt resolution & trade panels */
+.panel--debt {
+  border: 2px solid var(--danger, #e53935);
+  border-radius: 10px;
+  padding: 12px;
+  background: rgba(229, 57, 53, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panel--trades {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel__title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.panel__text,
+.panel__hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.panel__hint {
+  opacity: 0.8;
+}
+
+.panel__actions,
+.trade-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trade-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trade-item {
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+}
+
+.trade-item__title,
+.trade-item__line {
+  margin: 0;
+}
+
+.modal__card--wide {
+  max-width: 640px;
+  width: min(94vw, 640px);
+}
+
+.modal__hint {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.trade-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 10px 0 14px;
+}
+
+.trade-col {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trade-props {
+  max-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trade-prop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.trade-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.trade-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  opacity: 0.7;
+}

@@ -1,10 +1,7 @@
-import type { Dispatch, SetStateAction } from 'react';
 import type { Socket } from 'socket.io-client';
 import type {
   GameState,
-  SaleInfo,
-  OfferInfo,
-  Offer,
+  TradeProposalInput,
   ClientToServerEvents,
   ServerToClientEvents,
 } from '@monopoly/shared';
@@ -16,16 +13,18 @@ export interface SocketFunctions {
   newPlayer: (name: string, roomId: string, playerToken: string, avatar?: string, packName?: string) => void;
   rollDice: () => void;
   buyProperty: () => void;
+  chooseIncomeTax: (choice: 'flat' | 'percent') => void;
   sendChat: (message: string) => void;
-  putOpenMarket: (saleInfo: SaleInfo) => void;
-  makeOffer: (offerInfo: OfferInfo) => void;
-  acceptOffer: (offer: Offer) => void;
-  declineOffer: (offer: Offer) => void;
-  makeSale: (item: string) => void;
+  proposeTrade: (proposal: TradeProposalInput) => void;
+  acceptTrade: (tradeId: string) => void;
+  declineTrade: (tradeId: string) => void;
+  cancelTrade: (tradeId: string) => void;
+  resolveMortgagedTransfer: (tileID: number, liftNow: boolean) => void;
+  payDebt: () => void;
+  declareBankruptcy: () => void;
   startGame: () => void;
   kickPlayer: (targetId: string) => void;
   becomeSpectator: () => void;
-  removeSale: (item: string) => void;
   buildHouse: (tileID: number) => void;
   sellHouse: (tileID: number) => void;
   mortgageProperty: (tileID: number) => void;
@@ -44,17 +43,14 @@ export interface StateContextValue {
   socket: AppSocket;
 }
 
-// A pending "sell"/"offer" prompt; only created once the player is connected.
-export interface SalePrompt {
-  tileID: number;
-  playerId: string;
+export interface TradeDraftTarget {
+  targetPlayerId?: string;
+  requestTileID?: number;
+  offerTileID?: number;
 }
 
 export interface SellPromptContextValue {
-  handlePutOpenMarket: (tileID: number) => void;
-  handleMakeOffer: (tileID: number) => void;
-  openSale: SalePrompt | false;
-  setOpenSale: Dispatch<SetStateAction<SalePrompt | false>>;
-  privateSale: SalePrompt | false;
-  setPrivateSale: Dispatch<SetStateAction<SalePrompt | false>>;
+  tradeDraft: TradeDraftTarget | null;
+  openTrade: (draft?: TradeDraftTarget) => void;
+  closeTrade: () => void;
 }

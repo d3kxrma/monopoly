@@ -22,7 +22,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
   const backOfCard = cardsBack[id];
   const [ownership, setOwnership] = useState<string | false>(false);
   const { state, playerId, socketFunctions } = useContext(stateContext);
-  const { handlePutOpenMarket, handleMakeOffer } = useContext(sellPromptContext);
+  const { openTrade } = useContext(sellPromptContext);
   const reduced = useReducedMotion() ?? false;
   const { tiles, colorGroups } = useActivePack();
   const owned = state.boardState.ownedProps[id];
@@ -44,10 +44,11 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
   const mortgageValue = Math.floor((tile?.price ?? 0) / 2);
   const unmortgageCost = costToUnmortgage(tile?.price ?? 0);
 
+  const groupHasHouses = !!group && group.some(t => (state.boardState.ownedProps[t]?.houses ?? 0) > 0);
   const canBuild = isStreet && ownsGroup && !groupHasMortgage && !isMortgaged
     && houses < 5 && houses === minGroupHouses && myBalance >= houseCost;
   const canSellHouse = isStreet && houses > 0 && houses === maxGroupHouses;
-  const canMortgage = !isMortgaged && houses === 0;
+  const canMortgage = !isMortgaged && houses === 0 && !groupHasHouses;
   const canUnmortgage = isMortgaged && myBalance >= unmortgageCost;
 
   const buildTitle = (() => {
@@ -65,7 +66,7 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
   })();
   const mortgageTitle = (() => {
     if (canMortgage) return t('back.canMortgage', { price: formatMoney(mortgageValue) });
-    if (houses > 0) return t('back.sellHousesFirst');
+    if (houses > 0 || groupHasHouses) return t('back.sellHousesFirst');
     return t('back.alreadyMortgaged');
   })();
   const unmortgageTitle = canUnmortgage
@@ -149,7 +150,13 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
           ? ownership !== playerId
             ? (
               <section className="property-card__buttons">
-                <button type="button" onClick={() => handleMakeOffer(id)} className="btn btn--primary">{t('back.makeOffer')}</button>
+                <button
+                  type="button"
+                  onClick={() => openTrade({ targetPlayerId: ownership, requestTileID: id })}
+                  className="btn btn--primary"
+                >
+                  {t('back.makeOffer')}
+                </button>
               </section>
             )
             : (
@@ -165,7 +172,15 @@ const BackOfCard = ({ id, handleCardClick }: BackOfCardProps) => {
                 {isMortgaged
                   ? <button type="button" disabled={!canUnmortgage} title={unmortgageTitle} onClick={() => socketFunctions.unmortgageProperty(id)} className="btn">{t('back.unmortgage')}</button>
                   : <button type="button" disabled={!canMortgage} title={mortgageTitle} onClick={() => socketFunctions.mortgageProperty(id)} className="btn">{t('back.mortgage')}</button>}
-                <button type="button" title={t('back.sellTitle')} onClick={() => handlePutOpenMarket(id)} className="btn">{t('back.sell')}</button>
+                <button
+                  type="button"
+                  disabled={groupHasHouses || houses > 0}
+                  title={groupHasHouses || houses > 0 ? t('back.sellHousesFirst') : t('trade.newBtn')}
+                  onClick={() => openTrade({ offerTileID: id })}
+                  className="btn"
+                >
+                  {t('trade.newBtn')}
+                </button>
               </section>
             )
           : null}

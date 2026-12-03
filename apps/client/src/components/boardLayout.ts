@@ -24,7 +24,7 @@ export const tileCell = (id: number): { row: number; column: number } => {
 
 // Tokens sharing a tile stand in the order the server hands out colours
 // (apps/server/src/rooms.ts), so they keep their order when others come and go.
-const colorOrder = ['yellow', 'green', 'blue', 'red', 'orange', 'white', 'black'];
+const colorOrder = ['yellow', 'green', 'blue', 'red', 'orange', 'white', 'black', 'purple'];
 
 export const orderOf = (color: string, index: number): number => {
   const order = colorOrder.indexOf(color);

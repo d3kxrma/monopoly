@@ -1,0 +1,63 @@
+import { useContext } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import stateContext from '../../internal';
+import TileLogo, { TileName } from '../TileLogo';
+import { t } from '../../i18n';
+import { useModalMotion } from './useModalMotion';
+import { formatMoney } from './format';
+
+// Shown when a player acquires a mortgaged property (via trade or bankruptcy
+// inheritance): must either lift the mortgage now (principal + 10%) or pay the
+// 10% Bank fee now and keep it mortgaged.
+export default function MortgageDecisionModal() {
+  const { state, socketFunctions, playerId } = useContext(stateContext);
+  const { backdropMotion, modalMotion } = useModalMotion();
+
+  const decision = typeof playerId === 'string'
+    ? state.boardState.pendingMortgageDecisions?.find((d) => d.playerId === playerId)
+    : undefined;
+  const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
+  const canLift = Boolean(decision && myPlayer && myPlayer.accountBalance >= decision.unmortgageTotal);
+
+  return (
+    <AnimatePresence>
+      {state.loaded && decision
+        ? (
+          <motion.div key={`mortgage-decision-${decision.tileID}`} className="modal__overlay" {...backdropMotion}>
+            <motion.div className="modal__card" role="dialog" aria-label={t('mortgageTransfer.title')} {...modalMotion}>
+              <h2 className="modal__title">{t('mortgageTransfer.title')}</h2>
+              <dl className="modal__facts">
+                <dt>{t('offer.tile')}</dt>
+                <dd className="modal__tile">
+                  <TileLogo id={decision.tileID} big />
+                  <TileName id={decision.tileID} />
+                </dd>
+                <dt>{t('mortgageTransfer.unmortgageNow')}</dt>
+                <dd>{formatMoney(decision.unmortgageTotal)}</dd>
+                <dt>{t('mortgageTransfer.feeOnly')}</dt>
+                <dd>{formatMoney(decision.interest)}</dd>
+              </dl>
+              <div className="modal__actions">
+                <button
+                  className="btn btn--primary"
+                  type="button"
+                  disabled={!canLift}
+                  onClick={() => socketFunctions.resolveMortgagedTransfer(decision.tileID, true)}
+                >
+                  {t('mortgageTransfer.liftBtn', { price: formatMoney(decision.unmortgageTotal) })}
+                </button>
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => socketFunctions.resolveMortgagedTransfer(decision.tileID, false)}
+                >
+                  {t('mortgageTransfer.keepBtn', { price: formatMoney(decision.interest) })}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )
+        : null}
+    </AnimatePresence>
+  );
+}

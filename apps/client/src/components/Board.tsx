@@ -28,7 +28,7 @@ import sellPromptContext from '../sellPromptContext';
 import { getBackOfCards, type BackCard } from './backOfCards';
 import { useLocale } from '../i18n';
 import { useActivePack } from '../packStore';
-import type { SalePrompt } from '../types';
+import type { TradeDraftTarget } from '../types';
 
 const reducer = (state: BackCard[], action: CardFlipAction): BackCard[] => {
   switch (action.type) {
@@ -92,8 +92,7 @@ function Board() {
   });
 
   const tiles = useMemo(() => getBoardInitState(pack.tiles), [pack]);
-  const [openSale, setOpenSale] = useState<SalePrompt | false>(false);
-  const [privateSale, setPrivateSale] = useState<SalePrompt | false>(false);
+  const [tradeDraft, setTradeDraft] = useState<TradeDraftTarget | null>(null);
 
   // Unflip any open card when the user clicks anywhere that isn't a tile or the
   // flipped card itself (e.g. the centre panel, dashboard, log).
@@ -112,22 +111,16 @@ function Board() {
     return () => document.removeEventListener('click', onDocumentClick);
   }, [cardsBack]);
 
-  const handlePutOpenMarket = (tileID: number) => {
-    if (typeof playerId === 'string') setOpenSale({ tileID, playerId });
+  const openTrade = (draft: TradeDraftTarget = {}) => {
+    if (typeof playerId === 'string') setTradeDraft(draft);
   };
-
-  const handleMakeOffer = (tileID: number) => {
-    if (typeof playerId === 'string') setPrivateSale({ tileID, playerId });
-  };
+  const closeTrade = () => setTradeDraft(null);
 
   return (
     <sellPromptContext.Provider value={{
-      handlePutOpenMarket,
-      handleMakeOffer,
-      openSale,
-      setOpenSale,
-      setPrivateSale,
-      privateSale,
+      tradeDraft,
+      openTrade,
+      closeTrade,
     }}
     >
       <cardFlipContext.Provider value={{ cardsBack, dispatch }}>

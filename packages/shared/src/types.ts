@@ -137,7 +137,8 @@ export interface OwnedProp {
 
 export interface PendingDebt {
   debtorId: string;
-  creditorId: string | 'bank';
+  // Player id of the creditor, or 'bank'.
+  creditorId: string;
   amount: number;
   reason: string;
 }

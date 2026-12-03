@@ -28,7 +28,7 @@ export const hasPendingBlockers = (state: GameState): boolean => (
 export const chargePlayer = (
   state: GameState,
   debtorId: string,
-  creditorId: string | 'bank',
+  creditorId: string,
   amount: number,
   reason: string,
 ): boolean => {

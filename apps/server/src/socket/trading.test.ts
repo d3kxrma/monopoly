@@ -5,7 +5,7 @@ import { deleteRoom, getOrCreateRoom, type Room } from '../rooms';
 import { registerTradingHandlers } from './trading';
 import type { AppServer, AppSocket } from './types';
 
-type Handler = (...args: any[]) => void;
+type Handler = (...args: unknown[]) => void;
 
 const makeIo = () => {
   const roomEmit = vi.fn();

@@ -2,7 +2,7 @@ import {
   useEffect, useReducer, useRef, useState,
 } from 'react';
 import { io } from 'socket.io-client';
-import type { GameState, JoinedInfo } from '@monopoly/shared';
+import type { GameState, JoinedInfo, TradeResult } from '@monopoly/shared';
 import Board from './components/Board';
 import JoinForm from './components/JoinForm';
 import { useToast } from './components/Toast';
@@ -25,16 +25,18 @@ const socketFunctions: SocketFunctions = {
   ),
   rollDice: () => socket.emit('roll dice'),
   buyProperty: () => socket.emit('buy property', true),
+  chooseIncomeTax: (choice) => socket.emit('choose income tax', choice),
   sendChat: (message) => socket.emit('send chat', message),
-  putOpenMarket: (saleInfo) => socket.emit('put on open market', saleInfo),
-  makeOffer: (offerInfo) => socket.emit('make offer', offerInfo),
-  acceptOffer: (offer) => socket.emit('accept offer', offer),
-  declineOffer: (offer) => socket.emit('decline offer', offer),
-  makeSale: (item) => socket.emit('make sale', item),
+  proposeTrade: (proposal) => socket.emit('propose trade', proposal),
+  acceptTrade: (tradeId) => socket.emit('accept trade', tradeId),
+  declineTrade: (tradeId) => socket.emit('decline trade', tradeId),
+  cancelTrade: (tradeId) => socket.emit('cancel trade', tradeId),
+  resolveMortgagedTransfer: (tileID, liftNow) => socket.emit('resolve mortgaged transfer', tileID, liftNow),
+  payDebt: () => socket.emit('pay debt'),
+  declareBankruptcy: () => socket.emit('declare bankruptcy'),
   startGame: () => socket.emit('start game', ''),
   kickPlayer: (targetId) => socket.emit('kick player', targetId),
   becomeSpectator: () => socket.emit('become spectator'),
-  removeSale: (item) => socket.emit('remove sale', item),
   buildHouse: (tileID) => socket.emit('build house', tileID),
   sellHouse: (tileID) => socket.emit('sell house', tileID),
   mortgageProperty: (tileID) => socket.emit('mortgage property', tileID),
@@ -55,9 +57,12 @@ const initialState: GameState = {
     logs: [],
     diceValue: { dice1: 0, dice2: 0 },
     ownedProps: {},
-    openMarket: {},
     winner: null,
     auction: null,
+    auctionQueue: [],
+    pendingDebts: [],
+    pendingMortgageDecisions: [],
+    pendingTrades: [],
   },
   players: {},
   turnInfo: {},
@@ -169,6 +174,12 @@ export default function App() {
     };
     // The server says why it refused something this player tried.
     const onRejected = (reason: string) => toast.show(t(reason));
+    const onTradeAccepted = (info: TradeResult) => (
+      toast.show(t('toast.tradeAccepted', { name: info.otherPlayerName }))
+    );
+    const onTradeDeclined = (info: TradeResult) => (
+      toast.show(t('toast.tradeDeclined', { name: info.otherPlayerName }))
+    );
 
     socket.on('connect', onConnect);
     socket.on('connect_error', onConnectError);
@@ -177,6 +188,8 @@ export default function App() {
     socket.on('disconnect', onDisconnect);
     socket.on('update', onUpdate);
     socket.on('rejected', onRejected);
+    socket.on('trade accepted', onTradeAccepted);
+    socket.on('trade declined', onTradeDeclined);
 
     const preventUnload = () => false;
     window.onbeforeunload = preventUnload;
@@ -189,6 +202,8 @@ export default function App() {
       socket.off('disconnect', onDisconnect);
       socket.off('update', onUpdate);
       socket.off('rejected', onRejected);
+      socket.off('trade accepted', onTradeAccepted);
+      socket.off('trade declined', onTradeDeclined);
       if (window.onbeforeunload === preventUnload) window.onbeforeunload = null;
     };
   }, [toast]);

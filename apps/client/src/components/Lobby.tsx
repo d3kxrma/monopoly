@@ -62,7 +62,13 @@ export default function Lobby() {
       <div className="lobby__actions">
         {isHost
           ? (
-            <button className="btn btn--primary btn--big" type="button" onClick={() => socketFunctions.startGame()}>
+            <button
+              className="btn btn--primary btn--big"
+              type="button"
+              disabled={playerIds.length < 2}
+              title={playerIds.length < 2 ? t('rejected.needMorePlayers') : undefined}
+              onClick={() => socketFunctions.startGame()}
+            >
               {t('startGame')}
             </button>
           )
@@ -82,7 +88,9 @@ export default function Lobby() {
           )
           : null}
       </div>
-      <p className="lobby__hint">{plural(playerIds.length, 'plural.player')}</p>
+      <p className="lobby__hint">
+        {plural(playerIds.length, 'plural.player')} (2–8)
+      </p>
     </section>
   );
 }
