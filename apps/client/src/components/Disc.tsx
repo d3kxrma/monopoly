@@ -25,7 +25,7 @@ export default function Disc({ name, color, avatar }: DiscProps) {
           <img
             className="disc__img"
             src={src}
-            alt={name}
+            alt=""
             onError={() => setFailedSrc(src)}
           />
         )

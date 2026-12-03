@@ -1,14 +1,16 @@
 .log {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 9rem;
   flex-direction: column;
-  min-height: 12rem;
+  min-height: 9rem;
 }
 
 .log__list {
   flex: 1;
   min-height: 0;
+  padding-top: var(--space-1);
   padding-right: var(--space-1);
+  border-top: 1px solid var(--line);
   overflow-y: auto;
   overflow-wrap: anywhere;
   scrollbar-width: thin;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Icon from '../Icon';
 import { cardText, resolveLocalizedText, t } from '../../i18n';
@@ -28,9 +29,21 @@ export default function DeckViewerModal({
     if (open) setActiveTab(initialDeck);
   }, [open, initialDeck]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   const cards = activeTab === 'chance' ? chanceCards : chestCards;
 
-  return (
+  const modal = (
     <AnimatePresence>
       {open
         ? (
@@ -100,4 +113,6 @@ export default function DeckViewerModal({
         : null}
     </AnimatePresence>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }

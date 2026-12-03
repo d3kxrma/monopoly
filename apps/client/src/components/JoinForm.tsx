@@ -35,6 +35,7 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
   const [name, setName] = useState(localStorage.getItem('playerName') ?? '');
   const [roomId, setRoomId] = useState(() => urlRoom || (localStorage.getItem('roomId') ?? ''));
   const [password, setPassword] = useState(sessionStorage.getItem('teamPassword') ?? '');
+  const [showPassword, setShowPassword] = useState(false);
   const [packs, setPacks] = useState<string[]>([]);
   const [packsLoaded, setPacksLoaded] = useState(false);
   const [packName, setPackName] = useState(localStorage.getItem('packName') ?? '');
@@ -137,18 +138,29 @@ export default function JoinForm({ onJoin, error }: JoinFormProps) {
             <h1 className="join__title">{t('join.title')}</h1>
             <LocaleSwitcher />
           </div>
-          <p className="join__subtitle">{t('join.subtitle')}</p>
+          <p className="join__subtitle">{t(mode === 'create' ? 'join.subtitleCreate' : 'join.subtitle')}</p>
 
           <label className="join__label" htmlFor="join-password">{t('join.password')}</label>
-          <input
-            id="join-password"
-            className="field"
-            type="password"
-            value={password}
-            autoComplete="off"
-            onChange={e => setPassword(e.target.value)}
-            autoFocus
-          />
+          <div className="join__password-wrap">
+            <input
+              id="join-password"
+              className="field"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              autoComplete="off"
+              onChange={e => setPassword(e.target.value)}
+              autoFocus
+            />
+            <button
+              type="button"
+              className="icon-btn join__password-toggle"
+              aria-label={t(showPassword ? 'join.hidePassword' : 'join.showPassword')}
+              title={t(showPassword ? 'join.hidePassword' : 'join.showPassword')}
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              <Icon name={showPassword ? 'eyeOff' : 'eye'} />
+            </button>
+          </div>
 
           <label className="join__label" htmlFor="join-name">{t('join.name')}</label>
           <input

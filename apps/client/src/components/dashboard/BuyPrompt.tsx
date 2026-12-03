@@ -19,11 +19,15 @@ export function canAffordProperty(
 // prompt until the player's token has finished walking to the landing tile.
 export default function BuyPrompt({ tokenArrived }: { tokenArrived: boolean }) {
   const { state, socketFunctions, playerId } = useContext(stateContext);
-  const { tiles } = useActivePack();
+  const { tiles, colorGroups } = useActivePack();
   const { backdropMotion, modalMotion } = useModalMotion();
   const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
   const currentTile = myPlayer ? tiles[myPlayer.currentTile] : undefined;
   const canAfford = canAffordProperty(myPlayer, currentTile);
+  const group = currentTile?.color ? colorGroups[currentTile.color] : undefined;
+  const ownedInGroup = group && typeof playerId === 'string'
+    ? group.filter((idx) => state.boardState.ownedProps[idx]?.id === playerId).length
+    : 0;
 
   const show = state.loaded
     && state.boardState.currentPlayer.id === playerId
@@ -40,12 +44,30 @@ export default function BuyPrompt({ tokenArrived }: { tokenArrived: boolean }) {
                 ? (
                   <>
                     <h2 className="modal__title">
-                      <Icon name="house" />
+                      {currentTile.color && group
+                        ? <span className="profile-prop__dot" style={{ backgroundColor: `var(--group-${currentTile.color})`, width: '0.85rem', height: '0.85rem' }} />
+                        : <Icon name="house" />}
                       {t('buy.title', { tile: tileName(myPlayer.currentTile) })}
                     </h2>
                     <dl className="modal__facts">
                       <dt>{t('buy.price')}</dt>
                       <dd>{formatMoney(currentTile.price ?? 0)}</dd>
+                      {currentTile.rent
+                        ? (
+                          <>
+                            <dt>{t('buy.rent')}</dt>
+                            <dd>{formatMoney(currentTile.rent)}</dd>
+                          </>
+                        )
+                        : null}
+                      {group
+                        ? (
+                          <>
+                            <dt>{t('buy.groupOwned')}</dt>
+                            <dd>{`${ownedInGroup} / ${group.length}`}</dd>
+                          </>
+                        )
+                        : null}
                       <dt>{t('buy.balance')}</dt>
                       <dd>{formatMoney(myPlayer.accountBalance)}</dd>
                     </dl>

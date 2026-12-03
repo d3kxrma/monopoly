@@ -25,9 +25,9 @@ by Marcin Michalik (MIT, see [LICENSE](./LICENSE)).
   - **Bankrupt player markers** — eliminated players' tokens remain pale/grey shifted inward near their last tile.
   - **Restart Lobby** button for the host after a match ends, and **automatic cleanup** of finished empty rooms.
 - **Rich UX & polish:**
-  - Dark theme, animated 3D dice, tile-by-tile token movement, board-centered notifications that never overlap tiles, distinct house & hotel icons on tiles, and post-animation log buffering (live chat stays instant).
+  - Dark theme, animated 3D dice, tile-by-tile token movement, board-centered notifications that never overlap tiles, distinct house & hotel icons on tiles, visual jailed-token ring, detailed property/utility/special tile cards (including 2× monopoly rent, house cost, and mortgage value), `Escape`-key modal dismissal, and post-animation log buffering (live chat stays instant).
   - **Persistent avatars** (cropped WebP/JPEG saved in `localStorage`) and **Web Audio sound effects** with persistent volume slider and mute toggle.
-  - **Custom card packs** — drop folders into [`packs/`](./packs) (`default` and `work` included) with custom boards, cards, and logos validated on startup.
+  - **Bilingual custom card packs** — drop folders into [`packs/`](./packs) (`default` and `work` included, both supporting Ukrainian & English card text) with custom boards, cards, and logos validated on startup.
   - **Localized interface** — [`locales/uk.json`](./locales/uk.json) and [`locales/en.json`](./locales/en.json).
   - **Team password & reconnection** — IP rate-limited login; dropped players keep their seat (auto-skip after 1 min, auto-disqualify after 5 min, abandoned unfinished rooms cleaned after 60 min). Spectator mode supported both before and after game start.
 

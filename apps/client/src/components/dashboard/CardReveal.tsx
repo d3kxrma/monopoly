@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { GameCard, GameState } from '@monopoly/shared';
 import stateContext from '../../internal';
 import Icon from '../Icon';
-import { cardText, t } from '../../i18n';
+import { cardText, resolveLocalizedText, t } from '../../i18n';
 import { useModalMotion } from './useModalMotion';
 import { useEffectsOn } from '../EffectsToggle';
 import { FX } from '../../effects/config';
@@ -90,7 +90,9 @@ export default function CardReveal({
                 { name: view.drawerName },
               )}
             </h2>
-            <p className="modal__text">{cardText(view.card.id ?? view.card.message)}</p>
+            <p className="modal__text">
+              {view.card.text ? resolveLocalizedText(view.card.text) : cardText(view.card.id ?? view.card.message)}
+            </p>
             {view.card.task
               ? <p className="card__task" title={t('cardReveal.task')}>{view.card.task}</p>
               : null}
@@ -144,7 +146,9 @@ export default function CardReveal({
                   <Icon name={view.deckType} />
                   {t(view.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
                 </h2>
-                <p className="modal__text">{cardText(view.card.id ?? view.card.message)}</p>
+                <p className="modal__text">
+              {view.card.text ? resolveLocalizedText(view.card.text) : cardText(view.card.id ?? view.card.message)}
+            </p>
                 {view.card.task
                   ? <p className="card__task" title={t('cardReveal.task')}>{view.card.task}</p>
                   : null}

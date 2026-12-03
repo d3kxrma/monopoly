@@ -186,7 +186,7 @@ function Board() {
                   current={displayPositions[highlightedId] === index}
                 />
               ))}
-              <section className="center">
+              <section className={`center${state.boardState.auction?.phase === 'preparing' ? ' center--auction-prep' : ''}`}>
                 {state.boardState.gameStarted
                   ? (
                     <>

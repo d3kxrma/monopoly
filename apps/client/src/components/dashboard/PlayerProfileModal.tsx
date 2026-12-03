@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import stateContext from '../../internal';
 import Disc from '../Disc';
@@ -21,6 +21,15 @@ export default function PlayerProfileModal({ playerId, onClose }: PlayerProfileM
   const activePlayer = playerId ? state.players[playerId] : undefined;
   const finishedPlayer = playerId ? state.boardState.finishedPlayers[playerId] : undefined;
   const profile = activePlayer ?? finishedPlayer;
+
+  useEffect(() => {
+    if (!playerId || !profile) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playerId, profile, onClose]);
 
   const ownedTileIds = playerId
     ? Object.entries(state.boardState.ownedProps)

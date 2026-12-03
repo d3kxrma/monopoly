@@ -31,7 +31,7 @@ export default function MortgageDecisionModal({ tokensSettled = true }: { tokens
                 {myDecisions.length > 1 ? ` (1 / ${myDecisions.length})` : ''}
               </h2>
               <dl className="modal__facts">
-                <dt>{t('offer.tile')}</dt>
+                <dt>{t('mortgageTransfer.property')}</dt>
                 <dd className="modal__tile">
                   <TileLogo id={decision.tileID} big />
                   <TileName id={decision.tileID} />

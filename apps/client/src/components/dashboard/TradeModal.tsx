@@ -4,6 +4,7 @@ import stateContext from '../../internal';
 import sellPromptContext from '../../sellPromptContext';
 import { useActivePack } from '../../packStore';
 import { t, tileName } from '../../i18n';
+import Icon from '../Icon';
 import { useModalMotion } from './useModalMotion';
 import { formatMoney } from './format';
 
@@ -38,6 +39,15 @@ export default function TradeModal() {
     setRequestJail(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tradeDraft]);
+
+  useEffect(() => {
+    if (!tradeDraft) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeTrade();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tradeDraft, closeTrade]);
 
   const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
   const targetPlayer = targetId ? state.players[targetId] : undefined;
@@ -91,7 +101,12 @@ export default function TradeModal() {
     <AnimatePresence>
       {tradeDraft && myPlayer
         ? (
-          <motion.div key="trade-modal" className="modal__overlay" {...backdropMotion}>
+          <motion.div
+            key="trade-modal"
+            className="modal__overlay"
+            onClick={(e) => { if (e.target === e.currentTarget) closeTrade(); }}
+            {...backdropMotion}
+          >
             <motion.form
               className="modal__card modal__card--wide"
               role="dialog"
@@ -99,10 +114,19 @@ export default function TradeModal() {
               onSubmit={handleSubmit}
               {...modalMotion}
             >
+              <button
+                type="button"
+                className="icon-btn modal__close"
+                aria-label={t('close')}
+                onClick={closeTrade}
+              >
+                <Icon name="close" />
+              </button>
               <h2 className="modal__title">{t('trade.title')}</h2>
               <label className="trade-field">
                 <span>{t('trade.partner')}</span>
                 <select
+                  className="field"
                   value={targetId}
                   onChange={(e) => {
                     setTargetId(e.target.value);
@@ -117,28 +141,35 @@ export default function TradeModal() {
               </label>
 
               <div className="trade-columns">
-                <fieldset className="trade-col">
-                  <legend>{t('trade.yourOffer', { balance: formatMoney(myPlayer.accountBalance) })}</legend>
+                <div className="trade-col">
+                  <h3 className="trade-col__title">{t('trade.yourOffer', { balance: formatMoney(myPlayer.accountBalance) })}</h3>
                   <div className="trade-props">
                     {myProps.length === 0
                       ? <p className="trade-empty">{t('trade.noProps')}</p>
-                      : myProps.map((id) => (
-                        <label key={id} className="trade-prop">
-                          <input
-                            type="checkbox"
-                            checked={offerProps.includes(id)}
-                            onChange={() => toggle(offerProps, id, setOfferProps)}
-                          />
-                          <span>
-                            {tileName(id)}
-                            {state.boardState.ownedProps[id]?.mortgaged ? ` (${t('back.mortgaged')})` : ''}
-                          </span>
-                        </label>
-                      ))}
+                      : myProps.map((id) => {
+                        const tileColor = tiles[id]?.color;
+                        return (
+                          <label key={id} className="trade-prop">
+                            <input
+                              type="checkbox"
+                              checked={offerProps.includes(id)}
+                              onChange={() => toggle(offerProps, id, setOfferProps)}
+                            />
+                            {tileColor && tileColor !== 'railroad'
+                              ? <span className="profile-prop__dot" style={{ backgroundColor: `var(--group-${tileColor})` }} />
+                              : null}
+                            <span>
+                              {tileName(id)}
+                              {state.boardState.ownedProps[id]?.mortgaged ? ` (${t('back.mortgaged')})` : ''}
+                            </span>
+                          </label>
+                        );
+                      })}
                   </div>
                   <label className="trade-field">
                     <span>{t('trade.cash')}</span>
                     <input
+                      className="field"
                       type="number"
                       min={0}
                       max={myPlayer.accountBalance}
@@ -152,6 +183,7 @@ export default function TradeModal() {
                       <label className="trade-field">
                         <span>{t('trade.jailCard')} (0–{myPlayer.getOutOfJailCards})</span>
                         <input
+                          className="field"
                           type="number"
                           min={0}
                           max={myPlayer.getOutOfJailCards}
@@ -161,32 +193,39 @@ export default function TradeModal() {
                       </label>
                     )
                     : null}
-                </fieldset>
+                </div>
 
                 {targetPlayer
                   ? (
-                    <fieldset className="trade-col">
-                      <legend>{t('trade.theirOffer', { name: targetPlayer.name, balance: formatMoney(targetPlayer.accountBalance) })}</legend>
+                    <div className="trade-col">
+                      <h3 className="trade-col__title">{t('trade.theirOffer', { name: targetPlayer.name, balance: formatMoney(targetPlayer.accountBalance) })}</h3>
                       <div className="trade-props">
                         {theirProps.length === 0
                           ? <p className="trade-empty">{t('trade.noProps')}</p>
-                          : theirProps.map((id) => (
-                            <label key={id} className="trade-prop">
-                              <input
-                                type="checkbox"
-                                checked={requestProps.includes(id)}
-                                onChange={() => toggle(requestProps, id, setRequestProps)}
-                              />
-                              <span>
-                                {tileName(id)}
-                                {state.boardState.ownedProps[id]?.mortgaged ? ` (${t('back.mortgaged')})` : ''}
-                              </span>
-                            </label>
-                          ))}
+                          : theirProps.map((id) => {
+                            const tileColor = tiles[id]?.color;
+                            return (
+                              <label key={id} className="trade-prop">
+                                <input
+                                  type="checkbox"
+                                  checked={requestProps.includes(id)}
+                                  onChange={() => toggle(requestProps, id, setRequestProps)}
+                                />
+                                {tileColor
+                                  ? <span className="profile-prop__dot" style={{ backgroundColor: `var(--group-${tileColor})` }} />
+                                  : null}
+                                <span>
+                                  {tileName(id)}
+                                  {state.boardState.ownedProps[id]?.mortgaged ? ` (${t('back.mortgaged')})` : ''}
+                                </span>
+                              </label>
+                            );
+                          })}
                       </div>
                       <label className="trade-field">
                         <span>{t('trade.cash')}</span>
                         <input
+                          className="field"
                           type="number"
                           min={0}
                           max={targetPlayer.accountBalance}
@@ -200,6 +239,7 @@ export default function TradeModal() {
                           <label className="trade-field">
                             <span>{t('trade.jailCard')} (0–{targetPlayer.getOutOfJailCards})</span>
                             <input
+                              className="field"
                               type="number"
                               min={0}
                               max={targetPlayer.getOutOfJailCards}
@@ -209,7 +249,7 @@ export default function TradeModal() {
                           </label>
                         )
                         : null}
-                    </fieldset>
+                    </div>
                   )
                   : null}
               </div>

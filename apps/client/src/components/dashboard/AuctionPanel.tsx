@@ -140,7 +140,27 @@ export default function AuctionPanel({ tokensSettled = true }: { tokensSettled?:
                 </dd>
                 <dt>{t('timeLeftLabel')}</dt>
                 <dd>{plural(auction.timer, 'plural.second')}</dd>
+                {myPlayer
+                  ? (
+                    <>
+                      <dt>{t('auction.yourBalance')}</dt>
+                      <dd>{formatMoney(myPlayer.accountBalance)}</dd>
+                    </>
+                  )
+                  : null}
               </dl>
+              {auction.passed.length > 0
+                ? (
+                  <p className="modal__hint">
+                    {t('auction.passedList', {
+                      names: auction.passed
+                        .map((id) => state.players[id]?.name)
+                        .filter((n): n is string => Boolean(n))
+                        .join(', '),
+                    })}
+                  </p>
+                )
+                : null}
               {auction.active.includes(playerId as string)
                 ? (
                   <>

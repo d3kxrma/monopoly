@@ -32,7 +32,10 @@ export default function WinnerBanner({ tokensSettled = true }: { tokensSettled?:
                 <Disc
                   name={state.boardState.winner.name}
                   color={state.boardState.winner.color}
-                  avatar={state.boardState.winner.avatar}
+                  avatar={
+                    state.boardState.winner.avatar
+                    ?? Object.values(state.players).find((p) => p.name === state.boardState.winner?.name)?.avatar
+                  }
                 />
                 {t('winner.name', { name: state.boardState.winner.name })}
               </p>

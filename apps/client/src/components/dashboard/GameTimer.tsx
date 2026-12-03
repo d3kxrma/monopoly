@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import stateContext from '../../internal';
+import Icon from '../Icon';
 import { t } from '../../i18n';
 
 export const formatGameDuration = (ms: number): string => {
@@ -35,6 +36,7 @@ export default function GameTimer() {
 
   return (
     <span className="game-timer" title={t('timer.label')} aria-label={`${t('timer.label')}: ${formatted}`}>
+      <Icon name="clock" />
       {formatted}
     </span>
   );

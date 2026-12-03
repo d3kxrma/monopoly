@@ -67,6 +67,7 @@ export const getBackOfCards = (): BackCard[] => getActivePack().tiles.map((tile,
   if (tile.tileType === 'company') {
     return {
       cardName,
+      price: tile.price,
       details1: t('back.utilityRent1', { times: 4 }),
       details2: t('back.utilityRent2', { times: 10 }),
       mortgage,
@@ -91,9 +92,51 @@ export const getBackOfCards = (): BackCard[] => getActivePack().tiles.map((tile,
     };
   }
 
+  if (tile.tileType === 'start') {
+    return {
+      cardName,
+      type: 'Event',
+      details1: t('back.start'),
+      ownedBy: false,
+      clicked: false,
+    };
+  }
+
+  if (tile.tileType === 'jail') {
+    return {
+      cardName,
+      details1: t('back.jail'),
+      clicked: false,
+    };
+  }
+
+  if (tile.tileType === 'parking') {
+    return {
+      cardName,
+      details1: t('back.parking'),
+      clicked: false,
+    };
+  }
+
+  if (tile.tileType === 'gojail') {
+    return {
+      cardName,
+      details1: t('back.gojail'),
+      clicked: false,
+    };
+  }
+
+  if (tile.tileType === 'expense') {
+    return {
+      cardName,
+      price: tile.price,
+      details1: tile.taxPercent ? t('back.incomeTax') : t('back.luxuryTax'),
+      clicked: false,
+    };
+  }
+
   return {
     cardName,
-    type: tile.tileType === 'start' ? 'Event' : undefined,
     ownedBy: false,
     clicked: false,
   };

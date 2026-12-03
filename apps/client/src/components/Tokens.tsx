@@ -40,16 +40,20 @@ export default function Tokens({
         </div>
       ))}
       {spots.map(({ id, spot }) => {
-        const { name, color, avatar } = state.players[id];
+        const {
+          name, color, avatar, isJail,
+        } = state.players[id];
         const classes = ['token'];
         if (state.boardState.currentPlayer.id === id) classes.push('token--current');
         if (moving.includes(id)) classes.push('token--moving');
+        if (isJail) classes.push('token--jailed');
         return (
           <div
             key={id}
             ref={(element) => { elements.current[id] = element; }}
             data-player={id}
             className={classes.join(' ')}
+            title={isJail ? `${name} (${t('players.jail')})` : name}
             style={{ left: spot.x, top: spot.y, '--size': `${spot.size}px` } as CSSProperties}
           >
             <Disc name={name} color={color} avatar={avatar} />

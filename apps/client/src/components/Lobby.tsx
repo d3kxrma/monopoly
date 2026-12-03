@@ -11,7 +11,7 @@ import './style/Lobby.css';
 // Fills the middle of the board until the game starts.
 export default function Lobby() {
   const {
-    state, playerId, socketFunctions, onLeaveRoom,
+    state, playerId, socketFunctions,
   } = useContext(stateContext);
   const pack = useActivePack();
   const toast = useToast();
@@ -108,10 +108,6 @@ export default function Lobby() {
             </button>
           )
           : null}
-        <button className="btn" type="button" onClick={onLeaveRoom}>
-          <Icon name="leave" />
-          {t('leaveRoom.btn')}
-        </button>
       </div>
       <p className="lobby__hint">
         {plural(playerIds.length, 'plural.player')} (2–8)

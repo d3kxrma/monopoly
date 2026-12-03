@@ -1,9 +1,18 @@
+/* Dim the board interior behind an open card so center controls don't bleed through. */
+.property-card__scrim {
+  grid-area: 2 / 2 / 11 / 11;
+  position: relative;
+  z-index: 19;
+  background: rgb(16 20 28 / 78%);
+  backdrop-filter: blur(2px);
+}
+
 /* The property card opens over the middle of the board. */
 .property-card {
   position: absolute;
   inset: 0;
   z-index: 20;
-  width: min(21rem, calc(100% - 2rem));
+  width: min(22.5rem, calc(100% - 2rem));
   height: max-content;
   max-height: calc(100% - 2rem);
   margin: auto;
@@ -49,6 +58,16 @@
   font-weight: 600;
 }
 
+.property-card__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+}
+
 .property-card__details li {
   display: flex;
   justify-content: space-between;
@@ -83,6 +102,13 @@
 
 /* Too tall for a small board: float over the whole screen instead. */
 @media (max-width: 600px), (max-height: 520px) {
+  .property-card__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 799;
+    grid-area: auto;
+  }
+
   .property-card {
     position: fixed;
     z-index: 800;

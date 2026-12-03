@@ -110,8 +110,8 @@ ul {
 
 .btn:disabled {
   background: var(--surface-2);
-  color: var(--text-dim);
-  opacity: 0.65;
+  color: #b4c0d4;
+  opacity: 0.78;
 }
 
 .btn--primary:not(:disabled) {
