@@ -152,6 +152,9 @@
     "sell.offerSubmit": "Запропонувати",
 
     "cardReveal.title": "{name} тягне картку",
+    "cardReveal.titleChance": "{name} витягнув(ла) «Шанс»",
+    "cardReveal.titleChest": "{name} витягнув(ла) «Скарбницю»",
+    "cardReveal.waiting": "Очікуємо, поки {name} прийме картку...",
     "cardReveal.task": "Задача",
     "cardReveal.ok": "Зрозуміло",
 

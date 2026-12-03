@@ -152,6 +152,9 @@
     "sell.offerSubmit": "Send offer",
 
     "cardReveal.title": "{name} draws a card",
+    "cardReveal.titleChance": "{name} drew Chance",
+    "cardReveal.titleChest": "{name} drew Community Chest",
+    "cardReveal.waiting": "Waiting for {name} to accept...",
     "cardReveal.task": "Task",
     "cardReveal.ok": "Got it",
 

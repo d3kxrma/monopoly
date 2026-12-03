@@ -1,20 +1,53 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { LogEntry } from '@monopoly/shared';
+import type { GameCard, GameState } from '@monopoly/shared';
 import stateContext from '../../internal';
-import { useActivePack } from '../../packStore';
 import Icon from '../Icon';
 import { cardText, t } from '../../i18n';
 import { useModalMotion } from './useModalMotion';
 import { useEffectsOn } from '../EffectsToggle';
 import { FX } from '../../effects/config';
 
-// How long a drawn card stays up unless it is dismissed.
-const SHOW_MS = 6000;
+export type CardRevealView =
+  | { mode: 'draw'; deckType: 'chance' | 'chest' }
+  | {
+      mode: 'apply';
+      deckType: 'chance' | 'chest';
+      card: GameCard;
+      drawerName: string;
+      isOwner: boolean;
+    };
+
+export const getCardRevealView = (
+  state: GameState,
+  playerId: string | false,
+  tokensSettled: boolean,
+): CardRevealView | null => {
+  if (!state.loaded || !tokensSettled) return null;
+  const { pendingCardDraw, pendingCardApply } = state.turnInfo;
+  if (pendingCardApply) {
+    const drawerName = state.players[pendingCardApply.playerId]?.name ?? '';
+    return {
+      mode: 'apply',
+      deckType: pendingCardApply.deckType,
+      card: pendingCardApply.card,
+      drawerName,
+      isOwner: typeof playerId === 'string' && pendingCardApply.playerId === playerId,
+    };
+  }
+  if (pendingCardDraw && typeof playerId === 'string' && pendingCardDraw.playerId === playerId) {
+    return {
+      mode: 'draw',
+      deckType: pendingCardDraw.deckType,
+    };
+  }
+  return null;
+};
 
 // Shows a clickable face-down Chance / Community Chest prompt when the active
-// player lands on a card tile, and reveals drawn cards to everyone once tokens settle.
+// player lands on a card tile, and reveals the drawn card to everyone (players
+// and spectators) until the active player accepts and applies its effect.
 export default function CardReveal({
   tokensSettled,
   tokenArrived = tokensSettled,
@@ -23,11 +56,7 @@ export default function CardReveal({
   tokenArrived?: boolean;
 }) {
   const { state, socketFunctions, playerId } = useContext(stateContext);
-  const { chanceCards, chestCards } = useActivePack();
-  const cardTask = (key: string): string | undefined => [...chanceCards, ...chestCards]
-    .find(card => card.id === key || card.message === key)?.task;
   const { backdropMotion, modalMotion } = useModalMotion();
-  // With effects on, the card turns over with a soft glow.
   const flip = useEffectsOn() && !document.hidden;
   const cardMotion = flip
     ? {
@@ -38,67 +67,34 @@ export default function CardReveal({
       style: { transformPerspective: 900 },
     }
     : modalMotion;
-  const { logs } = state.boardState;
-  const [seen, setSeen] = useState(logs.length);
-  const [shown, setShown] = useState<LogEntry | null>(null);
 
-  useEffect(() => {
-    if (!tokensSettled) return;
-    if (logs.length < seen) {
-      setSeen(logs.length);
-      return;
-    }
-    if (logs.length === seen) return;
-    // The first batch is the history we get on joining, not a fresh draw.
-    const card = seen > 0 ? logs.slice(seen).filter(entry => entry.key === 'log.card').pop() : undefined;
-    if (card) setShown(card);
-    setSeen(logs.length);
-  }, [tokensSettled, logs, seen]);
-
-  useEffect(() => {
-    if (!shown) return undefined;
-    const timer = setTimeout(() => setShown(null), SHOW_MS);
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShown(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [shown]);
-
-  const pendingDraw = state.loaded && tokenArrived && state.turnInfo.pendingCardDraw?.playerId === playerId
-    ? state.turnInfo.pendingCardDraw
-    : null;
-  const pendingApply = state.loaded && tokensSettled && state.turnInfo.pendingCardApply?.playerId === playerId
-    ? state.turnInfo.pendingCardApply
-    : null;
+  const view = getCardRevealView(state, playerId, tokensSettled && tokenArrived);
   const boardCenterSlot = typeof document !== 'undefined'
     ? document.getElementById('board-notifications-center')
     : null;
 
-  const revealCard = (
+  const spectatorCard = (
     <AnimatePresence>
-      {!pendingDraw && !pendingApply && shown
+      {view?.mode === 'apply' && !view.isOwner
         ? (
           <motion.div
-            key="card-reveal"
+            key="card-reveal-shared"
             className={`modal__card board-card-reveal${flip ? ' card--glow' : ''}`}
             role="status"
             {...cardMotion}
           >
             <h2 className="modal__title">
-              <Icon name="chance" />
-              {t('cardReveal.title', { name: shown.params.name })}
+              <Icon name={view.deckType} />
+              {t(
+                view.deckType === 'chance' ? 'cardReveal.titleChance' : 'cardReveal.titleChest',
+                { name: view.drawerName },
+              )}
             </h2>
-            <p className="modal__text">{cardText(String(shown.params.card))}</p>
-            {cardTask(String(shown.params.card))
-              ? <p className="card__task" title={t('cardReveal.task')}>{cardTask(String(shown.params.card))}</p>
+            <p className="modal__text">{cardText(view.card.id ?? view.card.message)}</p>
+            {view.card.task
+              ? <p className="card__task" title={t('cardReveal.task')}>{view.card.task}</p>
               : null}
-            <div className="modal__actions">
-              <button type="button" className="btn" onClick={() => setShown(null)}>{t('cardReveal.ok')}</button>
-            </div>
+            <p className="modal__hint">{t('cardReveal.waiting', { name: view.drawerName })}</p>
           </motion.div>
         )
         : null}
@@ -108,18 +104,18 @@ export default function CardReveal({
   return (
     <>
       <AnimatePresence>
-        {pendingDraw
+        {view?.mode === 'draw'
           ? (
             <motion.div key="card-draw-prompt" className="modal__overlay" {...backdropMotion}>
               <motion.div
                 className="modal__card"
                 role="dialog"
-                aria-label={t(pendingDraw.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
+                aria-label={t(view.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
                 {...modalMotion}
               >
                 <h2 className="modal__title">
-                  <Icon name={pendingDraw.deckType === 'chance' ? 'chance' : 'chest'} />
-                  {t(pendingDraw.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
+                  <Icon name={view.deckType} />
+                  {t(view.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
                 </h2>
                 <p className="modal__hint">{t('cardDraw.hint')}</p>
                 <div className="modal__actions">
@@ -135,22 +131,22 @@ export default function CardReveal({
             </motion.div>
           )
           : null}
-        {pendingApply
+        {view?.mode === 'apply' && view.isOwner
           ? (
             <motion.div key="card-apply-prompt" className="modal__overlay" {...backdropMotion}>
               <motion.div
                 className={`modal__card${flip ? ' card--glow' : ''}`}
                 role="dialog"
-                aria-label={t(pendingApply.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
+                aria-label={t(view.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
                 {...cardMotion}
               >
                 <h2 className="modal__title">
-                  <Icon name={pendingApply.deckType === 'chance' ? 'chance' : 'chest'} />
-                  {t(pendingApply.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
+                  <Icon name={view.deckType} />
+                  {t(view.deckType === 'chance' ? 'cardDraw.titleChance' : 'cardDraw.titleChest')}
                 </h2>
-                <p className="modal__text">{cardText(pendingApply.card.id ?? pendingApply.card.message)}</p>
-                {pendingApply.card.task
-                  ? <p className="card__task" title={t('cardReveal.task')}>{pendingApply.card.task}</p>
+                <p className="modal__text">{cardText(view.card.id ?? view.card.message)}</p>
+                {view.card.task
+                  ? <p className="card__task" title={t('cardReveal.task')}>{view.card.task}</p>
                   : null}
                 <div className="modal__actions">
                   <button
@@ -167,10 +163,10 @@ export default function CardReveal({
           : null}
       </AnimatePresence>
       {boardCenterSlot
-        ? createPortal(revealCard, boardCenterSlot)
+        ? createPortal(spectatorCard, boardCenterSlot)
         : (
           <div className="modal__overlay modal__overlay--passive">
-            {revealCard}
+            {spectatorCard}
           </div>
         )}
     </>
