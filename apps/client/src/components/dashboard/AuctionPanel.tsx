@@ -8,14 +8,28 @@ import { useModalMotion } from './useModalMotion';
 import { formatMoney } from './format';
 import { useEffectsOn } from '../EffectsToggle';
 
+export const QUICK_BID_DELTAS = [10, 20, 50] as const;
+
+export function canPlaceQuickBid(
+  auction: { highestBid: number; highestBidder: string | null },
+  playerId: string | false,
+  balance: number | undefined,
+  delta: number,
+): boolean {
+  if (typeof playerId !== 'string' || balance === undefined) return false;
+  if (auction.highestBidder === playerId) return false;
+  return auction.highestBid + delta <= balance;
+}
+
 // Live auction modal: shows the tile, list price, leading bid and countdown.
-// Eligible players get a bid form (and a "No bid" pass); everyone else watches.
+// Eligible players get quick-bid buttons, a bid form, and a "Pass" action; everyone else watches.
 export default function AuctionPanel() {
   const { state, socketFunctions, playerId } = useContext(stateContext);
   const { backdropMotion, modalMotion } = useModalMotion();
   const [bidInput, setBidInput] = useState(0);
 
   const { auction } = state.boardState;
+  const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
   const pulse = useEffectsOn();
 
   return (
@@ -43,6 +57,30 @@ export default function AuctionPanel() {
               {auction.active.includes(playerId as string)
                 ? (
                   <>
+                    <div className="auction__quick-bids" role="group" aria-label={t('auction.quickBids')}>
+                      {QUICK_BID_DELTAS.map(delta => {
+                        const targetBid = auction.highestBid + delta;
+                        const isLeading = auction.highestBidder === playerId;
+                        const canQuickBid = canPlaceQuickBid(auction, playerId, myPlayer?.accountBalance, delta);
+                        const title = isLeading
+                          ? t('auction.leading')
+                          : !canQuickBid
+                            ? t('auction.cantAffordBid', { price: formatMoney(targetBid) })
+                            : t('auction.quickBidTitle', { price: formatMoney(targetBid) });
+                        return (
+                          <button
+                            key={delta}
+                            className="btn btn--small"
+                            type="button"
+                            disabled={!canQuickBid}
+                            title={title}
+                            onClick={() => socketFunctions.placeBid(targetBid)}
+                          >
+                            +{delta}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <form
                       className="modal__actions"
                       onSubmit={e => {
