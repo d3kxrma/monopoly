@@ -10,7 +10,7 @@ import {
   hasPendingBlockers,
   ownsFullGroup,
 } from '../../game';
-import type { BotTurnState, Room } from '../../rooms';
+import type { Room } from '../../rooms';
 import type { AppServer } from '../../socket/types';
 import { executeDeclineProperty } from '../../actions/auction';
 import {
@@ -31,6 +31,7 @@ import {
   executeRollDice,
 } from '../../actions/turn';
 import { getBotConfig, isBotControlled, type BotConfig } from '../config';
+import { getOrCreateBotMemory, getOrInitBotTurnState } from '../memory';
 import {
   estimateBoardDanger,
   estimateWholeBoardDanger,
@@ -39,32 +40,12 @@ import {
   getDesiredCashReserve,
   wouldCompleteMonopoly,
 } from '../valuation';
+import { maybeProposeTrade, tryEmergencyLiquidationTrade } from './trading';
 
 export interface BotTurnOptions {
   random?: () => number;
   configOverride?: Partial<BotConfig>;
 }
-
-const getTurnPhaseKey = (room: Room): string => {
-  const { boardState, turnInfo } = room.state;
-  const doubles = turnInfo.doubles ?? 0;
-  const auctionTile = boardState.auction?.tileID ?? -1;
-  return `${boardState.currentPlayer.id}:${Number(boardState.currentPlayer.hasMoved)}:${doubles}:${auctionTile}`;
-};
-
-const getOrInitBotTurnState = (room: Room): BotTurnState => {
-  const turnKey = getTurnPhaseKey(room);
-  if (room.botTurnState && room.botTurnState.turnKey === turnKey) {
-    return room.botTurnState;
-  }
-  const fresh: BotTurnState = {
-    turnKey,
-    actionCount: 0,
-    preRollBuilds: 0,
-  };
-  room.botTurnState = fresh;
-  return fresh;
-};
 
 const maxPreRollBuildsForDifficulty = (difficulty: BotConfig['difficulty']): number => {
   if (difficulty === 'easy') return 2;
@@ -355,9 +336,21 @@ export const executeBotTurnStep = (
     if (tryLiquidateOneAsset(io, room, botId, config)) {
       return true;
     }
+    // Hard bot: attempt one emergency liquidation trade per debt before declaring bankruptcy.
+    const memory = getOrCreateBotMemory(room, botId);
+    if (config.allowEmergencyLiquidationTrade && !memory.emergencyTradeTried) {
+      memory.emergencyTradeTried = true;
+      if (tryEmergencyLiquidationTrade(io, room, botId, myDebt.amount, options)) {
+        return true;
+      }
+    }
     // Nothing left to liquidate: declare bankruptcy cleanly.
     executeDeclareBankruptcy(io, room, botId);
     return true;
+  }
+  const existingMemory = room.botMemory.get(botId);
+  if (existingMemory?.emergencyTradeTried) {
+    existingMemory.emergencyTradeTried = false;
   }
 
   // 2. Pending mortgage decision (playerId === botId)
@@ -431,6 +424,13 @@ export const executeBotTurnStep = (
 
   // 6. Before rolling (!hasMoved && no pending blockers)
   if (!state.boardState.currentPlayer.hasMoved && !hasPendingBlockers(state)) {
+    const turnState = getOrInitBotTurnState(room);
+    const isInitialRollOfTurn = (state.turnInfo.doubles ?? 0) === 0;
+    if (isInitialRollOfTurn && !turnState.turnCounted) {
+      turnState.turnCounted = true;
+      getOrCreateBotMemory(room, botId).turnsPlayed += 1;
+    }
+
     const reserve = getDesiredCashReserve(state, botId, pack, config);
 
     // 6a. Unmortgage a valuable tile if cash allows.
@@ -443,7 +443,15 @@ export const executeBotTurnStep = (
       return true;
     }
 
-    // 6c. Jail handling before rolling.
+    // 6c. Proactively look for a trade proposal (once per turn, on the initial roll).
+    if (isInitialRollOfTurn && !turnState.tradeAttempted) {
+      turnState.tradeAttempted = true;
+      if (maybeProposeTrade(io, room, botId, options)) {
+        return true;
+      }
+    }
+
+    // 6d. Jail handling before rolling.
     if (player.isJail && !shouldStayInJail(state, botId, pack, config)) {
       if (player.getOutOfJailCards > 0) {
         executeUseJailCard(io, room, botId);
@@ -455,7 +463,7 @@ export const executeBotTurnStep = (
       }
     }
 
-    // 6d. Roll the dice.
+    // 6e. Roll the dice.
     executeRollDice(io, room, botId);
     return true;
   }

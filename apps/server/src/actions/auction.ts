@@ -164,6 +164,10 @@ export const executePlaceBid = (
   auction.passed = [];
   if (auction.timer < 15) auction.timer = 15;
   sendToLog(state, 'log.bid', { name: player.name, price: bid, tile: auction.tileID });
+  if (auction.active.every((id) => id === playerId)) {
+    endAuction(io, room);
+    return undefined;
+  }
   broadcastRoomUpdate(io, room);
   return undefined;
 };

@@ -19,6 +19,7 @@ export interface BotMemory {
   turnsPlayed: number;
   lastTradeTurnByTarget: Map<string, number>;
   rejectedTradePairs: Map<string, number>;
+  emergencyTradeTried?: boolean;
 }
 
 // One independent game per room. `state` is mutated in place by the game logic
@@ -32,6 +33,8 @@ export interface BotTurnState {
   actionCount: number;
   preRollBuilds: number;
   buildDecision?: boolean;
+  tradeAttempted?: boolean;
+  turnCounted?: boolean;
 }
 
 export interface Room {

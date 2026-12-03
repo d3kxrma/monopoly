@@ -12,6 +12,8 @@ import {
   recordTransaction,
   sendToLog,
 } from '../game';
+import { isBotControlled } from '../bot/config';
+import { recordRejectedTrade } from '../bot/memory';
 import type { Room } from '../rooms';
 import type { AppServer } from '../socket/types';
 import { broadcastRoomUpdate } from './broadcast';
@@ -144,6 +146,12 @@ export const executeDeclineTrade = (
   const idx = trades.findIndex((t) => t.id === tradeId && t.toPlayerId === playerId);
   if (idx === -1) return 'rejected.offerGone';
   const [trade] = trades.splice(idx, 1);
+  if (
+    isBotControlled(state.players[trade.fromPlayerId])
+    || isBotControlled(state.players[trade.toPlayerId])
+  ) {
+    recordRejectedTrade(room, trade.fromPlayerId, trade.toPlayerId, trade.offer, trade.request);
+  }
   const declinerName = state.players[playerId]?.name ?? trade.toPlayerName;
   io.to(trade.fromPlayerId).emit('trade declined', { tradeId, otherPlayerName: declinerName });
   broadcastRoomUpdate(io, room);

@@ -322,4 +322,76 @@ describe('BotScheduler', () => {
     resetRoomForLobby(room);
     expect(room.botTurnState).toBeUndefined();
   });
+
+  it('completes >20 debt-liquidation steps without tripping MAX_BOT_ACTIONS_PER_TURN', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const roomId = 'SCHED-DEEP-LIQUIDATION';
+    const { io } = makeIo(roomId, 1);
+    const room = createHumanAndBotRoom(roomId);
+    room.botInstantMode = true;
+
+    // Give bot-1 3 built monopolies (brown: 2*5=10 houses, lightblue: 3*5=15 houses = 25 houses > 20)
+    // and a large $1500 debt with $0 cash.
+    room.state.players['bot-1'].accountBalance = 0;
+    room.state.boardState.currentPlayer = { id: 'bot-1', hasMoved: true };
+    room.pack.colorGroups.brown.forEach((tileID) => {
+      room.state.boardState.ownedProps[tileID] = {
+        id: 'bot-1', color: 'blue', houses: 5, mortgaged: false,
+      };
+    });
+    room.pack.colorGroups.lightblue.forEach((tileID) => {
+      room.state.boardState.ownedProps[tileID] = {
+        id: 'bot-1', color: 'blue', houses: 5, mortgaged: false,
+      };
+    });
+    room.state.boardState.pendingDebts = [{
+      debtorId: 'bot-1',
+      creditorId: 'bank',
+      amount: 700,
+      reason: 'tax',
+    }];
+
+    scheduleBotReactions(io, room);
+    vi.advanceTimersByTime(1000);
+
+    // Bot liquidated >20 houses and paid the debt without deadlocking.
+    expect(room.state.boardState.pendingDebts).toHaveLength(0);
+    expect(room.state.players['bot-1']).toBeDefined();
+  });
+
+  it('waits for human response on emergency liquidation trade and times out cleanly if ignored', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const roomId = 'SCHED-EMERGENCY-HUMAN';
+    const { io } = makeIo(roomId, 1);
+    const room = createHumanAndBotRoom(roomId);
+    room.state.players['bot-1'].botDifficulty = 'hard';
+    room.state.players['bot-1'].accountBalance = 20;
+    room.state.boardState.currentPlayer = { id: 'bot-1', hasMoved: true };
+    room.state.boardState.ownedProps[39] = {
+      id: 'bot-1', color: 'blue', houses: 0, mortgaged: true,
+    };
+    room.state.boardState.pendingDebts = [{
+      debtorId: 'bot-1',
+      creditorId: 'bank',
+      amount: 150,
+      reason: 'tax',
+    }];
+
+    scheduleBotReactions(io, room);
+
+    // After 2s: bot proposed emergency trade to human-1 and is WAITING (not bankrupt yet!).
+    vi.advanceTimersByTime(2000);
+    expect(room.state.boardState.pendingTrades).toHaveLength(1);
+    expect(room.state.players['bot-1']).toBeDefined();
+
+    // After 25s (past 20s human wait timeout): trade is cancelled and bot cleanly declares bankruptcy.
+    vi.advanceTimersByTime(25_000);
+    expect(room.state.boardState.pendingTrades).toHaveLength(0);
+    expect(room.state.players['bot-1']).toBeUndefined();
+    expect(room.state.boardState.winner?.name).toBe('Alice');
+  });
 });
