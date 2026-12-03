@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import stateContext from '../../internal';
 import Disc from '../Disc';
 import Icon from '../Icon';
@@ -6,6 +6,7 @@ import EffectsToggle from '../EffectsToggle';
 import LocaleSwitcher from '../LocaleSwitcher';
 import { formatTime, plural, t } from '../../i18n';
 import Balance from './Balance';
+import PlayerProfileModal from './PlayerProfileModal';
 
 // The "Players" panel: the active roster (with balances, property counts, badges
 // and a turn marker) plus a "Bankrupt" list once players start dropping out.
@@ -13,6 +14,7 @@ import Balance from './Balance';
 // token has finished walking, rather than the instant the server flips turns.
 export default function PlayerList({ activePlayerId }: { activePlayerId: string }) {
   const { state, playerId } = useContext(stateContext);
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const ownedProps = Object.values(state.boardState.ownedProps);
 
   return (
@@ -37,7 +39,16 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
               return (
                 <li
                   key={player}
-                  className={`player-card${isCurrent ? ' player-card--active' : ''}${disconnectedAt ? ' player-card--offline' : ''}`}
+                  className={`player-card player-card--clickable${isCurrent ? ' player-card--active' : ''}${disconnectedAt ? ' player-card--offline' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedPlayerId(player)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedPlayerId(player);
+                    }
+                  }}
                 >
                   <Disc name={name} color={color} avatar={avatar} />
                   <div className="player-card__info">
@@ -99,7 +110,20 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
               {Object.keys(state.boardState.finishedPlayers).map((player) => {
                 const { name, color, avatar } = state.boardState.finishedPlayers[player];
                 return (
-                  <li key={player} className="player-card player-card--out" data-finished={player}>
+                  <li
+                    key={player}
+                    className="player-card player-card--clickable player-card--out"
+                    data-finished={player}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedPlayerId(player)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedPlayerId(player);
+                      }
+                    }}
+                  >
                     <Disc name={name} color={color} avatar={avatar} />
                     <div className="player-card__info">
                       <span className="player-card__name">{name}</span>
@@ -112,6 +136,11 @@ export default function PlayerList({ activePlayerId }: { activePlayerId: string 
           </>
         )
         : null}
+
+      <PlayerProfileModal
+        playerId={selectedPlayerId}
+        onClose={() => setSelectedPlayerId(null)}
+      />
     </section>
   );
 }

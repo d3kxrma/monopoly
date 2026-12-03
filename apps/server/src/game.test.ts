@@ -1048,3 +1048,86 @@ describe('monopoly completion notifications', () => {
     expect(state.boardState.finishedPlayers.p1?.lastTile).toBe(24);
   });
 });
+
+describe('per-player transaction history', () => {
+  it('records signed amounts and balanceAfter for GO bonus, rent, build/sell house, mortgage/unmortgage, and cards', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { name: 'Alice', currentTile: 38, accountBalance: 1000 });
+    addPlayer(state, 'p2', { name: 'Bob', currentTile: 0, accountBalance: 1000 });
+
+    // Pass GO (+200)
+    movePlayer(state, 'p1', 4);
+    expect(state.players.p1.accountBalance).toBe(1200);
+
+    // Rent transfer (p1 pays 50 to p2)
+    chargePlayer(state, 'p1', 'p2', 50, 'rent');
+    expect(state.players.p1.accountBalance).toBe(1150);
+    expect(state.players.p2.accountBalance).toBe(1050);
+
+    // Build & sell house on brown group (1, 3) -> houseCost 50, sell refund 25
+    own(state, 1, 'p1');
+    own(state, 3, 'p1');
+    buildHouse(state, 'p1', 1, defaultPack);
+    sellHouse(state, 'p1', 1, defaultPack);
+
+    // Mortgage & unmortgage tile 1 (price 60 -> mortgage +30, unmortgage -33)
+    mortgageProperty(state, 'p1', 1, defaultPack);
+    unmortgageProperty(state, 'p1', 1, defaultPack);
+
+    // Card reward (+100)
+    applyCard(state, 'p1', { message: 'Prize', reward: 100 }, defaultPack);
+
+    const txs = state.boardState.transactions ?? [];
+    expect(txs.map(({ playerId, amount, balanceAfter, reason }) => ({
+      playerId, amount, balanceAfter, reason,
+    }))).toEqual([
+      { playerId: 'p1', amount: 200, balanceAfter: 1200, reason: 'tx.passGo' },
+      { playerId: 'p1', amount: -50, balanceAfter: 1150, reason: 'tx.rent' },
+      { playerId: 'p2', amount: 50, balanceAfter: 1050, reason: 'tx.rent' },
+      { playerId: 'p1', amount: -50, balanceAfter: 1100, reason: 'tx.buildHouse' },
+      { playerId: 'p1', amount: 25, balanceAfter: 1125, reason: 'tx.sellHouse' },
+      { playerId: 'p1', amount: 30, balanceAfter: 1155, reason: 'tx.mortgage' },
+      { playerId: 'p1', amount: -33, balanceAfter: 1122, reason: 'tx.unmortgage' },
+      { playerId: 'p1', amount: 100, balanceAfter: 1222, reason: 'tx.card' },
+    ]);
+  });
+
+  it('records buy property transaction on direct purchase', () => {
+    const roomId = 'TX-BUY-PROP';
+    const room = getOrCreateRoom(roomId);
+    try {
+      room.state.boardState.gameStarted = true;
+      room.state.players = {
+        p1: { name: 'Alice', currentTile: 1, color: 'red', accountBalance: 1000, isJail: false, jailRounds: 0, getOutOfJailCards: 0 },
+        p2: { name: 'Bob', currentTile: 0, color: 'blue', accountBalance: 1000, isJail: false, jailRounds: 0, getOutOfJailCards: 0 },
+      };
+      room.state.boardState.players = ['p1', 'p2'];
+      room.state.boardState.currentPlayer = { id: 'p1', hasMoved: true };
+      room.state.turnInfo.canBuyProp = true;
+
+      const handlers: Record<string, (...args: unknown[]) => void> = {};
+      const io = { to: vi.fn(() => ({ emit: vi.fn() })) } as unknown as AppServer;
+      const socket = {
+        id: 'p1',
+        data: { roomId, playerId: 'p1' },
+        emit: vi.fn(),
+        on: (event: string, fn: (...args: unknown[]) => void) => { handlers[event] = fn; },
+      } as unknown as AppSocket;
+      registerTurnHandlers(io, socket);
+
+      handlers['buy property']();
+
+      const txs = room.state.boardState.transactions ?? [];
+      expect(txs).toHaveLength(1);
+      expect(txs[0]).toMatchObject({
+        playerId: 'p1',
+        amount: -60,
+        balanceAfter: 940,
+        reason: 'tx.buyProperty',
+        tileID: 1,
+      });
+    } finally {
+      deleteRoom(roomId);
+    }
+  });
+});

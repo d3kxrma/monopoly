@@ -5,7 +5,7 @@ import {
   type GameState,
   type LoadedPack,
 } from '@monopoly/shared';
-import { sendToLog } from './text';
+import { recordTransaction, sendToLog } from './text';
 
 // True when `ownerId` owns every tile in a colour group (a monopoly).
 export const ownsFullGroup = (
@@ -169,6 +169,7 @@ export const buildHouse = (
     return undefined;
   }
   player.accountBalance -= tile.houseCost;
+  recordTransaction(state, playerId, -tile.houseCost, 'tx.buildHouse', { tileID });
   owned.houses += 1;
   const key = owned.houses === 5 ? 'log.builtHotel' : 'log.builtHouse';
   sendToLog(state, key, { name: player.name, tile: tileID, number: owned.houses });
@@ -194,6 +195,7 @@ export const sellHouse = (
   owned.houses -= 1;
   const refund = Math.floor(tile.houseCost / 2);
   player.accountBalance += refund;
+  recordTransaction(state, playerId, refund, 'tx.sellHouse', { tileID });
   sendToLog(state, 'log.soldHouse', { name: player.name, tile: tileID, price: refund });
   return undefined;
 };
@@ -216,6 +218,7 @@ export const mortgageProperty = (
   if (value <= 0) return 'rejected.notYours';
   owned.mortgaged = true;
   player.accountBalance += value;
+  recordTransaction(state, playerId, value, 'tx.mortgage', { tileID });
   sendToLog(state, 'log.mortgaged', { name: player.name, tile: tileID, price: value });
   return undefined;
 };
@@ -239,6 +242,7 @@ export const unmortgageProperty = (
   }
   owned.mortgaged = false;
   player.accountBalance -= cost;
+  recordTransaction(state, playerId, -cost, 'tx.unmortgage', { tileID });
   sendToLog(state, 'log.unmortgaged', { name: player.name, tile: tileID, price: cost });
   return undefined;
 };

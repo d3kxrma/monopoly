@@ -1,5 +1,6 @@
 import {
   sendToLog,
+  recordTransaction,
   nextTurn,
   rollDice,
   handleRoll,
@@ -92,6 +93,7 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
       return;
     }
     player.accountBalance -= price;
+    recordTransaction(state, socket.data.playerId, -price, 'tx.buyProperty', { tileID: currentTile });
     state.boardState.ownedProps[currentTile] = {
       id: socket.data.playerId,
       color: player.color,

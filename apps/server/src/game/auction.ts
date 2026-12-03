@@ -1,6 +1,6 @@
 import { defaultPack, type GameState, type LoadedPack } from '@monopoly/shared';
 import { logNewMonopolies } from './property';
-import { sendToLog } from './text';
+import { recordTransaction, sendToLog } from './text';
 import { nextTurn } from './turn';
 
 // Start an auction for the tile the current player declined to buy.
@@ -35,6 +35,7 @@ export const finalizeAuction = (
   if (auction.highestBidder && auction.highestBid > 0 && state.players[auction.highestBidder]) {
     const winner = state.players[auction.highestBidder];
     winner.accountBalance -= auction.highestBid;
+    recordTransaction(state, auction.highestBidder, -auction.highestBid, 'tx.auctionWin', { tileID: auction.tileID });
     state.boardState.ownedProps[auction.tileID] = {
       id: auction.highestBidder,
       color: winner.color,

@@ -61,6 +61,7 @@ const freshState = (): GameState => ({
     pendingDebts: [],
     pendingMortgageDecisions: [],
     pendingTrades: [],
+    transactions: [],
   },
   players: {},
   turnInfo: {},

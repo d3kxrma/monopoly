@@ -4,7 +4,7 @@ import {
   type GameState,
   type LoadedPack,
 } from '@monopoly/shared';
-import { sendToLog } from './text';
+import { recordTransaction, sendToLog } from './text';
 import { rollDice } from './dice';
 import { enqueueMortgageDecision, logNewMonopolies } from './property';
 import { returnJailCardToDeck, type GameDecks } from './decks';
@@ -20,6 +20,15 @@ export const hasPendingBlockers = (state: GameState): boolean => (
   || (state.boardState.auctionQueue?.length ?? 0) > 0
   || Boolean(state.turnInfo.pendingTaxChoice)
 );
+
+const chargeReasonToTx = (reason: string): string => {
+  if (reason === 'rent') return 'tx.rent';
+  if (reason === 'tax' || reason === 'incomeTax' || reason === 'luxuryTax') return 'tx.tax';
+  if (reason === 'bail' || reason === 'forcedBail') return 'tx.bail';
+  if (reason === 'mortgageInterest') return 'tx.mortgageFee';
+  if (reason.startsWith('card')) return 'tx.card';
+  return 'tx.payment';
+};
 
 // Charge `debtorId` an amount owed to `creditorId` (another player or 'bank').
 // If the debtor can pay immediately, transfer funds and return true.
@@ -37,8 +46,12 @@ export const chargePlayer = (
   if (!debtor) return true;
   if (debtor.accountBalance >= amount) {
     debtor.accountBalance -= amount;
-    if (creditorId !== 'bank' && state.players[creditorId]) {
-      state.players[creditorId].accountBalance += amount;
+    const txReason = chargeReasonToTx(reason);
+    const creditor = creditorId !== 'bank' ? state.players[creditorId] : undefined;
+    recordTransaction(state, debtorId, -amount, txReason, creditor ? { counterparty: creditor.name } : {});
+    if (creditor) {
+      creditor.accountBalance += amount;
+      recordTransaction(state, creditorId, amount, txReason, { counterparty: debtor.name });
     }
     return true;
   }
@@ -80,8 +93,11 @@ export const payDebt = (
   if (player.accountBalance < debt.amount) return 'rejected.notEnoughMoney';
 
   player.accountBalance -= debt.amount;
-  if (debt.creditorId !== 'bank' && state.players[debt.creditorId]) {
-    state.players[debt.creditorId].accountBalance += debt.amount;
+  const creditor = debt.creditorId !== 'bank' ? state.players[debt.creditorId] : undefined;
+  recordTransaction(state, playerId, -debt.amount, 'tx.debt', creditor ? { counterparty: creditor.name } : {});
+  if (creditor) {
+    creditor.accountBalance += debt.amount;
+    recordTransaction(state, debt.creditorId, debt.amount, 'tx.debt', { counterparty: player.name });
   }
   debts.splice(index, 1);
   sendToLog(state, 'log.paidDebt', { name: player.name, price: debt.amount });
@@ -113,6 +129,7 @@ export const resolveMortgageDecision = (
       return 'rejected.notEnoughMoney';
     }
     player.accountBalance -= decision.unmortgageTotal;
+    recordTransaction(state, playerId, -decision.unmortgageTotal, 'tx.unmortgage', { tileID });
     owned.mortgaged = false;
     decisions.splice(index, 1);
     sendToLog(state, 'log.unmortgaged', {
@@ -233,6 +250,9 @@ export const resolveBankruptcy = (
     // 2. Transfer all remaining cash + liquidated building proceeds to creditor.
     const cashToTransfer = Math.max(0, debtor.accountBalance) + buildingCash;
     creditor.accountBalance += cashToTransfer;
+    if (cashToTransfer > 0) {
+      recordTransaction(state, creditorId, cashToTransfer, 'tx.bankruptcy', { counterparty: debtor.name });
+    }
 
     // 3. Transfer Get Out of Jail Free cards (preserving deck origins).
     if (debtor.getOutOfJailCards > 0) {

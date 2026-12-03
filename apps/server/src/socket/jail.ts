@@ -1,4 +1,6 @@
-import { hasPendingBlockers, returnJailCardToDeck, sendToLog } from '../game';
+import {
+  hasPendingBlockers, recordTransaction, returnJailCardToDeck, sendToLog,
+} from '../game';
 import { getRoom } from '../rooms';
 import { reject, type AppServer, type AppSocket } from './types';
 
@@ -19,6 +21,7 @@ export function registerJailHandlers(io: AppServer, socket: AppSocket): void {
       return;
     }
     player.accountBalance -= 50;
+    recordTransaction(state, socket.data.playerId, -50, 'tx.bail');
     player.isJail = false;
     player.jailRounds = 0;
     sendToLog(state, 'log.paidBail', { name: player.name });

@@ -81,6 +81,10 @@ describe('registerTradingHandlers (multi-asset classic trading)', () => {
     // p1 received mortgaged tile 5 -> must decide lift vs 10% fee
     expect(room.state.boardState.pendingMortgageDecisions).toHaveLength(1);
     expect(room.state.boardState.pendingMortgageDecisions![0]).toMatchObject({ playerId: 'p1', tileID: 5, interest: 10 });
+    expect(room.state.boardState.transactions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ playerId: 'p1', amount: -100, balanceAfter: 900, reason: 'tx.trade', counterparty: 'Bob' }),
+      expect.objectContaining({ playerId: 'p2', amount: 100, balanceAfter: 1100, reason: 'tx.trade', counterparty: 'Alice' }),
+    ]));
   });
 
   it('rejects trading a property when any property in its color group has buildings', () => {

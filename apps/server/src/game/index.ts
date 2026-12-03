@@ -1,7 +1,7 @@
 // Pure game logic, grouped by concern. This barrel keeps the public surface a
 // single `./game` import for the socket handlers and the test suite.
 export {
-  date, sanitizeName, sendToLog,
+  date, sanitizeName, sendToLog, recordTransaction,
 } from './text';
 export {
   hasPendingBlockers,

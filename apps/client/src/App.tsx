@@ -64,6 +64,7 @@ const initialState: GameState = {
     pendingDebts: [],
     pendingMortgageDecisions: [],
     pendingTrades: [],
+    transactions: [],
   },
   players: {},
   turnInfo: {},

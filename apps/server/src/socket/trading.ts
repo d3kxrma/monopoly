@@ -4,6 +4,7 @@ import {
   enqueueMortgageDecision,
   groupHasBuildings,
   logNewMonopolies,
+  recordTransaction,
   sendToLog,
 } from '../game';
 import { getRoom } from '../rooms';
@@ -184,8 +185,16 @@ export function registerTradingHandlers(io: AppServer, socket: AppSocket): void 
     }
 
     // 1. Transfer cash.
-    fromPlayer.accountBalance = fromPlayer.accountBalance - trade.offer.cash + trade.request.cash;
-    toPlayer.accountBalance = toPlayer.accountBalance - trade.request.cash + trade.offer.cash;
+    const fromCashDelta = trade.request.cash - trade.offer.cash;
+    const toCashDelta = trade.offer.cash - trade.request.cash;
+    fromPlayer.accountBalance += fromCashDelta;
+    toPlayer.accountBalance += toCashDelta;
+    if (fromCashDelta !== 0) {
+      recordTransaction(state, trade.fromPlayerId, fromCashDelta, 'tx.trade', { counterparty: toPlayer.name });
+    }
+    if (toCashDelta !== 0) {
+      recordTransaction(state, trade.toPlayerId, toCashDelta, 'tx.trade', { counterparty: fromPlayer.name });
+    }
 
     // 2. Transfer Get Out of Jail Free cards (preserving deck origins).
     const transferJailCards = (giver: typeof fromPlayer, receiver: typeof toPlayer, count: number): void => {

@@ -5,7 +5,7 @@ import {
   type DiceValue,
   type LoadedPack,
 } from '@monopoly/shared';
-import { sendToLog } from './text';
+import { recordTransaction, sendToLog } from './text';
 import { movePlayer, rollDice, START_BONUS } from './dice';
 import { chargePlayer, hasPendingBlockers, nextTurn } from './turn';
 import { calculateNetWorth, streetRent } from './property';
@@ -64,6 +64,7 @@ export const applyCard = (
 
   if (card.reward) {
     player.accountBalance += card.reward;
+    recordTransaction(state, playerId, card.reward, 'tx.card');
   }
   if (card.penalty) {
     chargePlayer(state, playerId, 'bank', card.penalty, 'cardPenalty');
@@ -115,6 +116,7 @@ export const applyCard = (
     if (target !== null) {
       if (target < player.currentTile) {
         player.accountBalance += START_BONUS;
+        recordTransaction(state, playerId, START_BONUS, 'tx.passGo');
         sendToLog(state, 'log.passedStart', { name: player.name, price: START_BONUS });
       }
       player.currentTile = target;
@@ -127,11 +129,13 @@ export const applyCard = (
       // `reward: 200` (legacy pack format), we already paid it above.
       if (!card.reward) {
         player.accountBalance += START_BONUS;
+        recordTransaction(state, playerId, START_BONUS, 'tx.passGo');
         sendToLog(state, 'log.passedStart', { name: player.name, price: START_BONUS });
       }
     } else if (target < player.currentTile) {
       // Forward movement wrapped past GO -> collect $200 salary.
       player.accountBalance += START_BONUS;
+      recordTransaction(state, playerId, START_BONUS, 'tx.passGo');
       sendToLog(state, 'log.passedStart', { name: player.name, price: START_BONUS });
     }
     player.currentTile = target;
@@ -139,6 +143,7 @@ export const applyCard = (
     const rawTarget = player.currentTile + card.moveBy;
     if (card.moveBy > 0 && rawTarget >= 40) {
       player.accountBalance += START_BONUS;
+      recordTransaction(state, playerId, START_BONUS, 'tx.passGo');
       sendToLog(state, 'log.passedStart', { name: player.name, price: START_BONUS });
     }
     player.currentTile = ((rawTarget % 40) + 40) % 40;

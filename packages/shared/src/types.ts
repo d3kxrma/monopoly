@@ -227,6 +227,17 @@ export interface LogEntry {
   params: Record<string, string | number>;
 }
 
+export interface Transaction {
+  id: string;
+  time: string;
+  playerId: string;
+  amount: number; // positive = income, negative = expense
+  balanceAfter: number;
+  reason: string; // i18n key (e.g. 'tx.rent', 'tx.passGo', 'tx.buyProperty', ...)
+  counterparty?: string;
+  tileID?: number;
+}
+
 export interface BoardState {
   gameStarted: boolean;
   players: string[];
@@ -247,6 +258,8 @@ export interface BoardState {
   pendingMortgageDecisions?: PendingMortgageDecision[];
   // Active player-to-player trade proposals awaiting a response.
   pendingTrades?: TradeProposal[];
+  // Recent money transactions across players (capped).
+  transactions?: Transaction[];
 }
 
 export interface GameState {
