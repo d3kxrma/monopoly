@@ -3,6 +3,8 @@ export {
   colorGroups,
   unmortgageCost,
   mortgageInterest,
+  calculateNetWorth,
+  calculateIncomeTaxPercent,
 } from './tileState';
 export { default as chestCards } from './chestCards';
 export { default as chanceCards } from './chanceCards';

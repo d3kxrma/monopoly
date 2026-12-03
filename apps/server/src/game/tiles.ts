@@ -1,4 +1,5 @@
 import {
+  calculateIncomeTaxPercent,
   defaultPack,
   type GameCard,
   type GameState,
@@ -169,7 +170,7 @@ export const resolveIncomeTax = (
   const percent = tile?.taxPercent ?? 10;
   const amount = choice === 'flat'
     ? flatAmount
-    : Math.floor((calculateNetWorth(state, playerId, pack) * percent) / 100);
+    : calculateIncomeTaxPercent(calculateNetWorth(state, playerId, pack), percent);
 
   state.turnInfo.pendingTaxChoice = false;
   chargePlayer(state, playerId, 'bank', amount, 'incomeTax');

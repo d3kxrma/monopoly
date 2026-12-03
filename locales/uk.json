@@ -325,9 +325,10 @@
     "toast.monopolyCompleted": "{name} збирає монополію ({color})!",
 
     "tax.title": "Податок на дохід",
-    "tax.hint": "Оберіть до підрахунку активів: заплатити {flat} або {percent}% від загальної вартості майна.",
+    "tax.hint": "Оберіть спосіб сплати: {flat} фіксовано або {percent}% від загальної суми активів.",
+    "tax.assets": "Загальна сума активів",
     "tax.payFlat": "Заплатити {price}",
-    "tax.payPercent": "Заплатити {percent}% від активів",
+    "tax.payPercent": "Заплатити {percent}% ({price})",
 
     "debt.title": "Погашення боргу",
     "debt.bank": "Банку",

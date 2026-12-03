@@ -325,9 +325,10 @@
     "toast.monopolyCompleted": "{name} completed the {color} monopoly!",
 
     "tax.title": "Income Tax",
-    "tax.hint": "Choose before calculating your net worth: pay {flat} or {percent}% of your total assets.",
+    "tax.hint": "Choose how to pay Income Tax: {flat} flat or {percent}% of your total assets.",
+    "tax.assets": "Total assets",
     "tax.payFlat": "Pay {price}",
-    "tax.payPercent": "Pay {percent}% of Total Worth",
+    "tax.payPercent": "Pay {percent}% ({price})",
 
     "debt.title": "Debt Resolution",
     "debt.bank": "the Bank",

@@ -1,4 +1,5 @@
 import {
+  calculateNetWorth as sharedCalculateNetWorth,
   defaultPack,
   mortgageInterest,
   unmortgageCost,
@@ -81,21 +82,7 @@ export const calculateNetWorth = (
   state: GameState,
   playerId: string,
   pack: LoadedPack = defaultPack,
-): number => {
-  const player = state.players[playerId];
-  if (!player) return 0;
-  let total = Math.max(0, player.accountBalance);
-  Object.entries(state.boardState.ownedProps).forEach(([rawIndex, owned]) => {
-    if (owned.id !== playerId) return;
-    const tile = pack.tiles[Number(rawIndex)];
-    if (!tile) return;
-    total += tile.price ?? 0;
-    if (owned.houses > 0 && tile.houseCost) {
-      total += owned.houses * tile.houseCost;
-    }
-  });
-  return total;
-};
+): number => sharedCalculateNetWorth(state, playerId, pack.tiles);
 
 // Rent owed for landing on an owned street: nothing if mortgaged, the house-tier
 // rent when built up, double the base rent for an unbuilt monopoly, else base.
