@@ -97,6 +97,7 @@
     "buy.balance": "Ваш баланс",
     "buy.yes": "Купити",
     "buy.auction": "На аукціон",
+    "buy.cantAfford": "Не вистачає грошей (потрібно {price})",
 
     "auction.title": "Аукціон: {tile}",
     "auction.listPrice": "Номінальна ціна",

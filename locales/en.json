@@ -97,6 +97,7 @@
     "buy.balance": "Your balance",
     "buy.yes": "Buy",
     "buy.auction": "Auction",
+    "buy.cantAfford": "Not enough money (need {price})",
 
     "auction.title": "Auction: {tile}",
     "auction.listPrice": "List price",

@@ -7,6 +7,13 @@ import { useActivePack } from '../../packStore';
 import { useModalMotion } from './useModalMotion';
 import { formatMoney } from './format';
 
+export function canAffordProperty(
+  player: { accountBalance: number } | undefined,
+  tile: { price?: number } | undefined,
+): boolean {
+  return Boolean(player && tile && player.accountBalance >= (tile.price ?? 0));
+}
+
 // Offered to the current player when they land on an unowned property: buy it at
 // list price, or send it to auction. `tokenArrived` lets Dashboard hold the
 // prompt until the player's token has finished walking to the landing tile.
@@ -16,6 +23,7 @@ export default function BuyPrompt({ tokenArrived }: { tokenArrived: boolean }) {
   const { backdropMotion, modalMotion } = useModalMotion();
   const myPlayer = typeof playerId === 'string' ? state.players[playerId] : undefined;
   const currentTile = myPlayer ? tiles[myPlayer.currentTile] : undefined;
+  const canAfford = canAffordProperty(myPlayer, currentTile);
 
   const show = state.loaded
     && state.boardState.currentPlayer.id === playerId
@@ -45,7 +53,13 @@ export default function BuyPrompt({ tokenArrived }: { tokenArrived: boolean }) {
                 )
                 : <h2 className="modal__title">{t('buy.titleUnknown')}</h2>}
               <div className="modal__actions">
-                <button className="btn btn--primary btn--big" type="button" onClick={() => socketFunctions.buyProperty()}>
+                <button
+                  className="btn btn--primary btn--big"
+                  type="button"
+                  disabled={!canAfford}
+                  title={!canAfford ? t('buy.cantAfford', { price: formatMoney(currentTile?.price ?? 0) }) : undefined}
+                  onClick={() => socketFunctions.buyProperty()}
+                >
                   {t('buy.yes')}
                 </button>
                 <button className="btn btn--big" type="button" onClick={() => socketFunctions.declineProperty()}>
