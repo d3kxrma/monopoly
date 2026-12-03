@@ -1,10 +1,10 @@
-import {
-  buildHouse,
-  sellHouse,
-  mortgageProperty,
-  unmortgageProperty,
-} from '../game';
 import { getRoom } from '../rooms';
+import {
+  executeBuildHouse,
+  executeSellHouse,
+  executeMortgageProperty,
+  executeUnmortgageProperty,
+} from '../actions/building';
 import { reject, type AppServer, type AppSocket } from './types';
 
 export function registerBuildingHandlers(io: AppServer, socket: AppSocket): void {
@@ -12,39 +12,27 @@ export function registerBuildingHandlers(io: AppServer, socket: AppSocket): void
   socket.on('build house', (tileID) => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
-    const { state } = room;
-    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
-    reject(socket, buildHouse(state, socket.data.playerId, tileID, room.pack));
-    io.to(room.id).emit('update', state);
+    reject(socket, executeBuildHouse(io, room, socket.data.playerId, tileID));
   });
 
   // Sell a house/hotel back to the bank (owner only).
   socket.on('sell house', (tileID) => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
-    const { state } = room;
-    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
-    reject(socket, sellHouse(state, socket.data.playerId, tileID, room.pack));
-    io.to(room.id).emit('update', state);
+    reject(socket, executeSellHouse(io, room, socket.data.playerId, tileID));
   });
 
   // Mortgage a property for half its price (owner only).
   socket.on('mortgage property', (tileID) => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
-    const { state } = room;
-    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
-    reject(socket, mortgageProperty(state, socket.data.playerId, tileID, room.pack));
-    io.to(room.id).emit('update', state);
+    reject(socket, executeMortgageProperty(io, room, socket.data.playerId, tileID));
   });
 
   // Lift a mortgage (owner only).
   socket.on('unmortgage property', (tileID) => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
-    const { state } = room;
-    if (state.boardState.winner) { reject(socket, 'rejected.gameOver'); return; }
-    reject(socket, unmortgageProperty(state, socket.data.playerId, tileID, room.pack));
-    io.to(room.id).emit('update', state);
+    reject(socket, executeUnmortgageProperty(io, room, socket.data.playerId, tileID));
   });
 }

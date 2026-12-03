@@ -3,6 +3,7 @@
 // against the same definitions.
 
 import type {
+  BotDifficulty,
   GameState,
   JoinedInfo,
   TradeProposalInput,
@@ -35,6 +36,12 @@ export interface ClientToServerEvents {
   'restart lobby': () => void;
   // Lobby controls (before game start): host can kick a player; any seated player can switch to spectator.
   'kick player': (targetId: string) => void;
+  // Add a bot in the lobby (host only, before game start).
+  'add bot': (difficulty?: BotDifficulty) => void;
+  // Change an already-added bot's difficulty in the lobby (host only, before game start).
+  'set bot difficulty': (targetId: string, difficulty: BotDifficulty) => void;
+  // Enable or disable temporary bot takeover for an offline player (host only, during active game).
+  'toggle offline bot': (targetId: string, enabled: boolean, difficulty?: BotDifficulty) => void;
   'become spectator': () => void;
   'leave room': () => void;
   'send chat': (message: string) => void;

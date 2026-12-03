@@ -78,6 +78,8 @@ export interface GameCard {
   payPerHotel?: number;
 }
 
+export type BotDifficulty = 'easy' | 'medium' | 'hard';
+
 export interface Player {
   name: string;
   currentTile: number;
@@ -93,6 +95,10 @@ export interface Player {
   disconnectedAt?: number;
   // Relative URL of the player's uploaded avatar image, if any.
   avatar?: string;
+  isBot?: boolean;
+  botDifficulty?: BotDifficulty;
+  // True when the host enabled a bot to temporarily play for an offline player (cleared on reconnect or host toggle).
+  botTakeover?: boolean;
 }
 
 // A validated card & board pack sent to clients when joining a room.
@@ -125,6 +131,8 @@ export interface FinishedPlayer {
   color: string;
   avatar?: string;
   lastTile?: number;
+  isBot?: boolean;
+  botDifficulty?: BotDifficulty;
 }
 
 export interface OwnedProp {
@@ -260,6 +268,8 @@ export interface BoardState {
   // Epoch ms timestamps when the current match started and ended.
   gameStartedAt?: number;
   gameEndedAt?: number;
+  // Explicit room host player id (preserved across starting-order turn rotation).
+  hostId?: string;
   players: string[];
   finishedPlayers: Record<string, FinishedPlayer>;
   currentPlayer: CurrentPlayer;

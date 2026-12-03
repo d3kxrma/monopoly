@@ -181,4 +181,57 @@ describe('checkOfflineRooms', () => {
     expect(room.state.boardState.currentPlayer.id).toBe('p2');
     expect(roomEmit).toHaveBeenCalled();
   });
+
+  it('never disqualifies permanent bots', () => {
+    const { io, roomEmit } = makeIo();
+    const room = setupRoom('TEST-OFFLINE-BOT-PERM');
+    room.state.players.p2.isBot = true;
+    room.state.players.p2.botDifficulty = 'medium';
+    room.state.players.p2.disconnectedAt = Date.now() - 10 * 60 * 1000;
+
+    checkOfflineRooms(io);
+
+    expect(room.state.players.p2).toBeDefined();
+    expect(roomEmit).not.toHaveBeenCalled();
+  });
+
+  it('does not skip or disqualify an offline player while botTakeover is enabled, and resumes normal rules once disabled', () => {
+    const { io, roomEmit } = makeIo();
+    const room = setupRoom('TEST-OFFLINE-TAKEOVER');
+    room.state.players.p1.disconnectedAt = Date.now() - 10 * 60 * 1000;
+    room.state.players.p1.botTakeover = true;
+    room.state.players.p1.botDifficulty = 'medium';
+
+    // Under bot takeover: neither skipped nor disqualified
+    checkOfflineRooms(io);
+    expect(room.state.players.p1).toBeDefined();
+    expect(room.state.boardState.currentPlayer.id).toBe('p1');
+    expect(roomEmit).not.toHaveBeenCalled();
+
+    // Disable bot takeover -> now disqualified since offline > 5 min
+    delete room.state.players.p1.botTakeover;
+    checkOfflineRooms(io);
+    expect(room.state.players.p1).toBeUndefined();
+    expect(room.state.boardState.currentPlayer.id).toBe('p2');
+    expect(roomEmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes an empty room when all humans are offline >60 min and clears botTimers', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-OFFLINE-DELETE-BOTS';
+    const room = setupRoom(roomId);
+    const overHourAgo = Date.now() - 61 * 60 * 1000;
+    room.state.players.p1.disconnectedAt = overHourAgo;
+    room.state.players.p2.disconnectedAt = overHourAgo;
+    room.state.players.p3.isBot = true;
+    room.state.players.p3.botDifficulty = 'hard';
+
+    const timerSpy = vi.fn();
+    room.botTimers.set('p3', setTimeout(timerSpy, 60_000));
+
+    checkOfflineRooms(io);
+
+    expect(getRoom(roomId)).toBeUndefined();
+    expect(room.botTimers.size).toBe(0);
+  });
 });

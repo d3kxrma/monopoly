@@ -584,3 +584,320 @@ describe('leave room', () => {
     expect([...room.tokens.values()]).not.toContain('s1');
   });
 });
+
+describe('bot management, host resolution, and offline takeover', () => {
+  it('allows host to add bots with easy/medium/hard difficulty, rejects non-host, and enforces lobby & MAX_PLAYERS limits', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-BOT-ADD';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    const guest = makeSocket('s2');
+    registerPlayerHandlers(io, host.socket);
+    registerPlayerHandlers(io, guest.socket);
+    registerTurnHandlers(io, host.socket);
+
+    host.handlers['new player']('Alice', roomId, '');
+    guest.handlers['new player']('Bob', roomId, '');
+
+    const room = getRoom(roomId)!;
+
+    // Non-host rejected
+    guest.handlers['add bot']('easy');
+    expect(guest.emit).toHaveBeenCalledWith('rejected', 'rejected.hostOnly');
+    expect(room.state.boardState.players).toHaveLength(2);
+
+    // Host adds easy, medium (default), and hard bots
+    host.handlers['add bot']('easy');
+    host.handlers['add bot']();
+    host.handlers['add bot']('hard');
+
+    const botIds = room.state.boardState.players.filter((id) => room.state.players[id]?.isBot);
+    expect(botIds).toHaveLength(3);
+    expect(room.state.players[botIds[0]].botDifficulty).toBe('easy');
+    expect(room.state.players[botIds[1]].botDifficulty).toBe('medium');
+    expect(room.state.players[botIds[2]].botDifficulty).toBe('hard');
+
+    // Fill to MAX_PLAYERS (8)
+    for (let i = 0; i < 5; i += 1) {
+      host.handlers['add bot']('medium');
+    }
+    expect(room.state.boardState.players).toHaveLength(8);
+
+    // Kick one bot to test blocking after gameStarted
+    const kickedBotId = botIds[0];
+    host.handlers['kick player'](kickedBotId);
+    expect(room.state.boardState.players).toHaveLength(7);
+
+    host.handlers['start game']();
+    expect(room.state.boardState.gameStarted).toBe(true);
+    host.handlers['add bot']('hard');
+    expect(room.state.boardState.players).toHaveLength(7);
+  });
+
+  it('allows host to change bot difficulty in lobby and ignores non-host or non-bot targets', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-BOT-DIFF';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    const guest = makeSocket('s2');
+    registerPlayerHandlers(io, host.socket);
+    registerPlayerHandlers(io, guest.socket);
+
+    host.handlers['new player']('Alice', roomId, '');
+    guest.handlers['new player']('Bob', roomId, '');
+    host.handlers['add bot']('easy');
+
+    const room = getRoom(roomId)!;
+    const botId = room.state.boardState.players.find((id) => room.state.players[id]?.isBot)!;
+
+    // Non-host rejected
+    guest.handlers['set bot difficulty'](botId, 'hard');
+    expect(guest.emit).toHaveBeenCalledWith('rejected', 'rejected.hostOnly');
+    expect(room.state.players[botId].botDifficulty).toBe('easy');
+
+    // Non-bot target ignored
+    host.handlers['set bot difficulty']('s2', 'hard');
+    expect(room.state.players.s2.botDifficulty).toBeUndefined();
+
+    // Host updates bot difficulty
+    host.handlers['set bot difficulty'](botId, 'hard');
+    expect(room.state.players[botId].botDifficulty).toBe('hard');
+  });
+
+  it('returns bot color to room.colors when kicked from the lobby', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-BOT-KICK';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    registerPlayerHandlers(io, host.socket);
+    host.handlers['new player']('Alice', roomId, '');
+
+    const room = getRoom(roomId)!;
+    const colorsBeforeBot = room.colors.length;
+
+    host.handlers['add bot']('medium');
+    expect(room.colors.length).toBe(colorsBeforeBot - 1);
+
+    const botId = room.state.boardState.players.find((id) => room.state.players[id]?.isBot)!;
+    const botColor = room.state.players[botId].color;
+
+    host.handlers['kick player'](botId);
+    expect(room.state.players[botId]).toBeUndefined();
+    expect(room.colors).toContain(botColor);
+    expect(room.colors.length).toBe(colorsBeforeBot);
+  });
+
+  it('promotes the next human (never a bot) to host when the first human leaves', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-HOST-HUMAN';
+    createdRooms.push(roomId);
+
+    const h1 = makeSocket('s1');
+    const h2 = makeSocket('s2');
+    registerPlayerHandlers(io, h1.socket);
+    registerPlayerHandlers(io, h2.socket);
+    registerTurnHandlers(io, h2.socket);
+
+    h1.handlers['new player']('Alice', roomId, '');
+    h1.handlers['add bot']('medium');
+    h2.handlers['new player']('Bob', roomId, '');
+
+    const room = getRoom(roomId)!;
+    io.sockets.adapter.rooms.set(roomId, new Set(['s2']));
+
+    // First human leaves -> boardState.players now starts with a bot, followed by s2
+    h1.handlers['leave room']();
+    expect(room.state.players[room.state.boardState.players[0]].isBot).toBe(true);
+
+    // s2 is now the host and can add another bot and start the game
+    h2.handlers['add bot']('hard');
+    expect(h2.emit).not.toHaveBeenCalledWith('rejected', 'rejected.hostOnly');
+    expect(room.state.boardState.players).toHaveLength(3);
+
+    h2.handlers['start game']();
+    expect(room.state.boardState.gameStarted).toBe(true);
+  });
+
+  it('toggles offline bot takeover (enable/disable) and cancels pending bot timer on disable or reconnect', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-OFFLINE-BOT';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    const guest = makeSocket('s2');
+    registerPlayerHandlers(io, host.socket);
+    registerPlayerHandlers(io, guest.socket);
+    registerTurnHandlers(io, host.socket);
+
+    host.handlers['new player']('Alice', roomId, '');
+    guest.handlers['new player']('Bob', roomId, '');
+    const guestJoined = guest.emit.mock.calls.find(([event]) => event === 'joined')?.[1] as { playerToken: string };
+
+    host.handlers['start game']();
+    const room = getRoom(roomId)!;
+    io.sockets.adapter.rooms.set(roomId, new Set(['s1', 's2']));
+
+    // Rejected on online player
+    host.handlers['toggle offline bot']('s2', true, 'hard');
+    expect(room.state.players.s2.botTakeover).toBeUndefined();
+
+    // Non-host rejected
+    guest.handlers['toggle offline bot']('s1', true);
+    expect(guest.emit).toHaveBeenCalledWith('rejected', 'rejected.hostOnly');
+
+    // Guest goes offline
+    io.sockets.adapter.rooms.set(roomId, new Set(['s1']));
+    guest.handlers.disconnect();
+    expect(room.state.players.s2.disconnectedAt).toBeTypeOf('number');
+
+    // Host enables takeover
+    host.handlers['toggle offline bot']('s2', true, 'hard');
+    expect(room.state.players.s2.botTakeover).toBe(true);
+    expect(room.state.players.s2.botDifficulty).toBe('hard');
+    expect(room.state.boardState.logs.some((l) => l.key === 'log.offlineBotEnabled')).toBe(true);
+
+    // Simulate a pending bot timer and disable takeover -> timer cancelled & botTakeover cleared
+    const timerFn = vi.fn();
+    room.botTimers.set('s2', setTimeout(timerFn, 60_000));
+    host.handlers['toggle offline bot']('s2', false);
+    expect(room.state.players.s2.botTakeover).toBeUndefined();
+    expect(room.botTimers.has('s2')).toBe(false);
+    expect(room.state.boardState.logs.some((l) => l.key === 'log.offlineBotDisabled')).toBe(true);
+
+    // Re-enable takeover, set timer, then reconnect with token -> clears takeover & timer
+    host.handlers['toggle offline bot']('s2', true, 'easy');
+    room.botTimers.set('s2', setTimeout(timerFn, 60_000));
+    expect(room.state.players.s2.botTakeover).toBe(true);
+
+    const reconnected = makeSocket('s2-new');
+    registerPlayerHandlers(io, reconnected.socket);
+    reconnected.handlers['new player']('Bob', roomId, guestJoined.playerToken);
+
+    expect(room.state.players.s2.disconnectedAt).toBeUndefined();
+    expect(room.state.players.s2.botTakeover).toBeUndefined();
+    expect(room.state.players.s2.botDifficulty).toBeUndefined();
+    expect(room.botTimers.has('s2')).toBe(false);
+    expect(room.state.boardState.logs.some((l) => l.key === 'log.backOnline')).toBe(true);
+  });
+
+  it('deletes a lobby room containing only bots when the last human leaves', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-BOT-ONLY-LOBBY';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    registerPlayerHandlers(io, host.socket);
+    host.handlers['new player']('Alice', roomId, '');
+    host.handlers['add bot']('medium');
+
+    host.handlers['leave room']();
+    expect(getRoom(roomId)).toBeUndefined();
+  });
+
+  it('preserves host across turn-order rotation and falls back to an online human if host goes offline', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-HOST-STABILITY';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    const guest = makeSocket('s2');
+    registerPlayerHandlers(io, host.socket);
+    registerPlayerHandlers(io, guest.socket);
+    registerTurnHandlers(io, host.socket);
+
+    host.handlers['new player']('Alice', roomId, '');
+    guest.handlers['new player']('Bob', roomId, '');
+    host.handlers['start game']();
+
+    const room = getRoom(roomId)!;
+    // Force turn order so s2 is at index 0 — s1 must still remain host!
+    room.state.boardState.players = ['s2', 's1'];
+    io.sockets.adapter.rooms.set(roomId, new Set(['s1', 's2']));
+
+    guest.handlers['toggle offline bot']('s1', true);
+    expect(guest.emit).toHaveBeenCalledWith('rejected', 'rejected.hostOnly');
+
+    // If host s1 goes offline, online human s2 can enable bot takeover for s1
+    io.sockets.adapter.rooms.set(roomId, new Set(['s2']));
+    host.handlers.disconnect();
+    guest.handlers['toggle offline bot']('s1', true, 'hard');
+    expect(room.state.players.s1.botTakeover).toBe(true);
+    expect(room.state.players.s1.botDifficulty).toBe('hard');
+  });
+
+  it('keeps toggle offline bot idempotent, validates boolean enabled, and clears botDifficulty on disable -> reconnect', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-BOT-EDGE';
+    createdRooms.push(roomId);
+
+    const host = makeSocket('s1');
+    const guest = makeSocket('s2');
+    registerPlayerHandlers(io, host.socket);
+    registerPlayerHandlers(io, guest.socket);
+    registerTurnHandlers(io, host.socket);
+
+    host.handlers['new player']('Alice', roomId, '');
+    guest.handlers['new player']('Bob', roomId, '');
+    const guestJoined = guest.emit.mock.calls.find(([event]) => event === 'joined')?.[1] as { playerToken: string };
+
+    host.handlers['start game']();
+    const room = getRoom(roomId)!;
+    io.sockets.adapter.rooms.set(roomId, new Set(['s1']));
+    guest.handlers.disconnect();
+
+    // Invalid non-boolean enabled payload is ignored
+    host.handlers['toggle offline bot']('s2', 'false');
+    expect(room.state.players.s2.botTakeover).toBeUndefined();
+
+    // Disabling when already disabled is a no-op (no log)
+    host.handlers['toggle offline bot']('s2', false);
+    expect(room.state.boardState.logs.filter((l) => l.key === 'log.offlineBotDisabled')).toHaveLength(0);
+
+    // Enabling twice with same difficulty logs only once
+    host.handlers['toggle offline bot']('s2', true, 'hard');
+    host.handlers['toggle offline bot']('s2', true, 'hard');
+    expect(room.state.boardState.logs.filter((l) => l.key === 'log.offlineBotEnabled')).toHaveLength(1);
+
+    // Disable takeover, then reconnect -> stale botDifficulty must be cleared
+    host.handlers['toggle offline bot']('s2', false);
+    expect(room.state.players.s2.botTakeover).toBeUndefined();
+
+    const reconnected = makeSocket('s2-back');
+    registerPlayerHandlers(io, reconnected.socket);
+    reconnected.handlers['new player']('Bob', roomId, guestJoined.playerToken);
+    expect(room.state.players.s2.botTakeover).toBeUndefined();
+    expect(room.state.players.s2.botDifficulty).toBeUndefined();
+  });
+
+  it('deletes a bot-only lobby immediately when a spectator disconnects, and clears botTimers when last human disconnects mid-game', () => {
+    const { io } = makeIo();
+    const lobbyRoomId = 'TEST-SPEC-BOT-LOBBY';
+    createdRooms.push(lobbyRoomId);
+
+    const host = makeSocket('s1');
+    registerPlayerHandlers(io, host.socket);
+    host.handlers['new player']('Alice', lobbyRoomId, '');
+    host.handlers['add bot']('medium');
+    host.handlers['become spectator']();
+    // No sockets left in adapter -> disconnecting spectator drops bot-only lobby
+    host.handlers.disconnect();
+    expect(getRoom(lobbyRoomId)).toBeUndefined();
+
+    const activeRoomId = 'TEST-HUMAN-TIMERS';
+    createdRooms.push(activeRoomId);
+    const p1 = makeSocket('p1');
+    registerPlayerHandlers(io, p1.socket);
+    registerTurnHandlers(io, p1.socket);
+    p1.handlers['new player']('Alice', activeRoomId, '');
+    p1.handlers['add bot']('medium');
+    p1.handlers['start game']();
+
+    const activeRoom = getRoom(activeRoomId)!;
+    activeRoom.botTimers.set('bot-1', setTimeout(() => {}, 60_000));
+    p1.handlers.disconnect();
+    expect(activeRoom.botTimers.size).toBe(0);
+  });
+});

@@ -156,6 +156,66 @@ describe('registerTurnHandlers (restart lobby)', () => {
     expect(room.state.boardState.gameStarted).toBe(true);
     expect(room.state.boardState.winner).not.toBeNull();
   });
+
+  it('preserves permanent bot flags and clears botTakeover, botTimers, botMemory, and botWaitUntil on restart lobby', () => {
+    const { io } = makeIo();
+    const roomId = 'TEST-RESTART-BOTS';
+    const room = getOrCreateRoom(roomId);
+    createdRooms.push(room);
+
+    room.state.boardState.gameStarted = true;
+    room.state.boardState.hostId = 'p1';
+    room.state.boardState.winner = { name: 'Bot Alex', color: 'blue', isBot: true, botDifficulty: 'hard' };
+    room.state.players = {
+      'bot-1': {
+        name: 'Bot Alex',
+        currentTile: 10,
+        color: 'blue',
+        accountBalance: 3000,
+        isJail: false,
+        jailRounds: 0,
+        getOutOfJailCards: 0,
+        isBot: true,
+        botDifficulty: 'hard',
+      },
+      p1: {
+        name: 'Alice',
+        currentTile: 5,
+        color: 'red',
+        accountBalance: 200,
+        isJail: false,
+        jailRounds: 0,
+        getOutOfJailCards: 0,
+        botTakeover: true,
+        botDifficulty: 'medium',
+      },
+    };
+    room.state.boardState.players = ['bot-1', 'p1'];
+    room.state.boardState.finishedPlayers = {
+      'bot-2': { name: 'Bot Vika', color: 'green', isBot: true, botDifficulty: 'easy' },
+    };
+    room.botWaitUntil = Date.now() + 10_000;
+    room.botTimers.set('bot-1', setTimeout(() => {}, 60_000));
+    room.botMemory.set('bot-1', {
+      turnsPlayed: 5,
+      lastTradeTurnByTarget: new Map(),
+      rejectedTradePairs: new Map(),
+    });
+
+    const s1 = makeSocket('p1', roomId);
+    registerTurnHandlers(io, s1.socket);
+    s1.handlers['restart lobby']();
+
+    expect(room.botTimers.size).toBe(0);
+    expect(room.botMemory.size).toBe(0);
+    expect(room.botWaitUntil).toBe(0);
+    expect(room.state.boardState.hostId).toBe('p1');
+    expect(room.state.players['bot-1']).toMatchObject({ isBot: true, botDifficulty: 'hard' });
+    expect(room.state.players['bot-2']).toMatchObject({ isBot: true, botDifficulty: 'easy' });
+    expect(room.state.players.p1.isBot).toBeUndefined();
+    expect(room.state.players.p1.botTakeover).toBeUndefined();
+    expect(room.state.players.p1.botDifficulty).toBeUndefined();
+  });
 });
 
 describe('registerTurnHandlers (two-step card draw and apply)', () => {

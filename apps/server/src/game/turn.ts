@@ -171,6 +171,8 @@ const removePlayerSeat = (state: GameState, id: string): boolean => {
     color: player.color,
     lastTile: player.currentTile,
     ...(player.avatar ? { avatar: player.avatar } : {}),
+    ...(player.isBot ? { isBot: true } : {}),
+    ...(player.isBot && player.botDifficulty ? { botDifficulty: player.botDifficulty } : {}),
   };
   delete state.players[id];
 
@@ -206,6 +208,9 @@ const removePlayerSeat = (state: GameState, id: string): boolean => {
     state.turnInfo = {};
   }
   state.boardState.players = Object.keys(state.players);
+  if (state.boardState.hostId === id) {
+    state.boardState.hostId = state.boardState.players.find((pid) => !state.players[pid]?.isBot);
+  }
   return wasCurrent;
 };
 
@@ -389,6 +394,10 @@ export const checkWinner = (state: GameState): void => {
       name: state.players[id].name,
       color: state.players[id].color,
       ...(state.players[id].avatar ? { avatar: state.players[id].avatar } : {}),
+      ...(state.players[id].isBot ? { isBot: true } : {}),
+      ...(state.players[id].isBot && state.players[id].botDifficulty
+        ? { botDifficulty: state.players[id].botDifficulty }
+        : {}),
     };
     state.boardState.gameEndedAt = Date.now();
     state.boardState.auctionQueue = [];

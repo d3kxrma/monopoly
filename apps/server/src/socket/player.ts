@@ -1,10 +1,13 @@
 import { randomUUID } from 'crypto';
-import { toPackData, type GameState } from '@monopoly/shared';
+import { toPackData, type BotDifficulty, type GameState } from '@monopoly/shared';
 import { eliminatePlayer, sanitizeName, sendToLog } from '../game';
 import {
+  cancelBotTimer,
+  clearBotTimers,
   deleteRoom,
   deleteRoomAvatar,
   generateRoomCode,
+  getHostId,
   getOrCreateRoom,
   getRoom,
   MAX_PLAYERS,
@@ -13,9 +16,39 @@ import {
   saveRoomAvatar,
   type Room,
 } from '../rooms';
-import { drainAuctionQueue } from './auction';
-import { deleteFinishedRoomIfEmpty } from './offline';
+import { broadcastRoomUpdate } from '../actions/broadcast';
+import { drainAuctionQueue } from '../actions/auction';
+import { deleteFinishedRoomIfEmpty, isRoomEmpty } from './offline';
 import { reject, type AppServer, type AppSocket } from './types';
+
+const VALID_BOT_DIFFICULTIES = new Set<BotDifficulty>(['easy', 'medium', 'hard']);
+
+const BOT_NAMES = [
+  'Bot Alex',
+  'Bot Vika',
+  'Bot Max',
+  'Bot Sofia',
+  'Bot Taras',
+  'Bot Olya',
+  'Bot Ivan',
+  'Bot Nika',
+];
+
+const isValidBotDifficulty = (value: unknown): value is BotDifficulty => (
+  typeof value === 'string' && VALID_BOT_DIFFICULTIES.has(value as BotDifficulty)
+);
+
+const pickBotName = (state: GameState): string => {
+  const unused = BOT_NAMES.find((name) => !isNameTaken(state, name));
+  if (unused) return unused;
+  let n = 1;
+  while (isNameTaken(state, `Bot ${n}`)) n += 1;
+  return `Bot ${n}`;
+};
+
+const hasHumanPlayers = (state: GameState): boolean => (
+  Object.values(state.players).some((player) => !player.isBot)
+);
 
 // Free a player's lobby seat (before game start): return colour, delete avatar and token.
 const removeLobbyPlayer = (room: Room, playerId: string): string | null => {
@@ -28,6 +61,11 @@ const removeLobbyPlayer = (room: Room, playerId: string): string | null => {
   });
   delete room.state.players[playerId];
   room.state.boardState.players = Object.keys(room.state.players);
+  if (room.state.boardState.hostId === playerId) {
+    room.state.boardState.hostId = room.state.boardState.players.find(
+      (id) => !room.state.players[id]?.isBot,
+    );
+  }
   return player.name;
 };
 
@@ -93,14 +131,19 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
         deleteRoomAvatar(room, seat.avatar);
         seat.avatar = saveRoomAvatar(room, uploadedAvatar);
       }
-      if (player?.disconnectedAt) {
+      if (player && !player.isBot) {
+        delete player.botTakeover;
+        delete player.botDifficulty;
+        cancelBotTimer(room, seatId);
+      }
+      if (player?.disconnectedAt !== undefined) {
         delete player.disconnectedAt;
         sendToLog(state, 'log.backOnline', { name: player.name });
       }
       socket.emit('joined', {
         playerId: seatId, playerToken: rawToken, roomId, spectator: false, pack,
       });
-      io.to(roomId).emit('update', state);
+      broadcastRoomUpdate(io, room);
       return;
     }
 
@@ -125,6 +168,9 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
       room.tokens.set(playerToken, id);
       sendToLog(state, 'log.joined', { name: newName, color: state.players[id].color });
       state.boardState.players = Object.keys(state.players);
+      if (!state.boardState.hostId || !state.players[state.boardState.hostId] || state.players[state.boardState.hostId].isBot) {
+        state.boardState.hostId = id;
+      }
     } else if (state.boardState.gameStarted) {
       sendToLog(state, 'log.alreadyStarted', { name: newName });
     } else {
@@ -133,26 +179,114 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
     socket.emit('joined', {
       playerId: id, playerToken, roomId, spectator, pack,
     });
-    io.to(roomId).emit('update', state);
+    broadcastRoomUpdate(io, room);
   });
 
-  // Host kicks a player from the lobby before the game starts.
+  // Host kicks a player (or bot) from the lobby before the game starts.
   socket.on('kick player', (targetId) => {
     const room = getRoom(socket.data.roomId);
     if (!room) return;
     const { state } = room;
     if (state.boardState.gameStarted) return;
-    if (state.boardState.players[0] !== socket.data.playerId) {
+    if (getHostId(state) !== socket.data.playerId) {
       reject(socket, 'rejected.hostOnly');
       return;
     }
     if (typeof targetId !== 'string' || targetId === socket.data.playerId) return;
+    const wasBot = Boolean(state.players[targetId]?.isBot);
     const kickedName = removeLobbyPlayer(room, targetId);
     if (!kickedName) return;
-    io.to(targetId).emit('join error', 'error.kicked');
-    io.in(targetId).socketsLeave(room.id);
+    cancelBotTimer(room, targetId);
+    if (!wasBot) {
+      io.to(targetId).emit('join error', 'error.kicked');
+      io.in(targetId).socketsLeave(room.id);
+    }
     sendToLog(state, 'log.kicked', { name: kickedName });
-    io.to(room.id).emit('update', state);
+    broadcastRoomUpdate(io, room);
+  });
+
+  // Host adds an AI bot in the lobby before the game starts.
+  socket.on('add bot', (difficulty) => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    if (state.boardState.gameStarted) return;
+    if (getHostId(state) !== socket.data.playerId) {
+      reject(socket, 'rejected.hostOnly');
+      return;
+    }
+    if (state.boardState.players.length >= MAX_PLAYERS) return;
+    const botDifficulty: BotDifficulty = isValidBotDifficulty(difficulty) ? difficulty : 'medium';
+    const botId = `bot-${randomUUID().slice(0, 8)}`;
+    const botName = pickBotName(state);
+    const color = room.colors.pop() ?? 'grey';
+    state.players[botId] = {
+      name: botName,
+      currentTile: 0,
+      color,
+      accountBalance: 1500,
+      isJail: false,
+      jailRounds: 0,
+      getOutOfJailCards: 0,
+      isBot: true,
+      botDifficulty,
+    };
+    state.boardState.players = Object.keys(state.players);
+    sendToLog(state, 'log.joined', { name: botName, color });
+    broadcastRoomUpdate(io, room);
+  });
+
+  // Host changes an existing bot's difficulty in the lobby before the game starts.
+  socket.on('set bot difficulty', (targetId, difficulty) => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    if (state.boardState.gameStarted) return;
+    if (getHostId(state) !== socket.data.playerId) {
+      reject(socket, 'rejected.hostOnly');
+      return;
+    }
+    if (typeof targetId !== 'string' || !isValidBotDifficulty(difficulty)) return;
+    const target = state.players[targetId];
+    if (!target || !target.isBot) return;
+    target.botDifficulty = difficulty;
+    broadcastRoomUpdate(io, room);
+  });
+
+  // Host enables or disables temporary bot takeover for an offline human player during a game.
+  socket.on('toggle offline bot', (targetId, enabled, difficulty) => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    if (!state.boardState.gameStarted || state.boardState.winner) return;
+    if (getHostId(state) !== socket.data.playerId) {
+      reject(socket, 'rejected.hostOnly');
+      return;
+    }
+    if (typeof targetId !== 'string' || typeof enabled !== 'boolean') return;
+    const target = state.players[targetId];
+    if (!target || target.isBot || target.disconnectedAt === undefined) return;
+    if (enabled) {
+      const resolvedDifficulty: BotDifficulty = isValidBotDifficulty(difficulty)
+        ? difficulty
+        : (target.botDifficulty ?? 'medium');
+      if (target.botTakeover) {
+        if (target.botDifficulty === resolvedDifficulty) return;
+        target.botDifficulty = resolvedDifficulty;
+        broadcastRoomUpdate(io, room);
+        return;
+      }
+      target.botTakeover = true;
+      target.botDifficulty = resolvedDifficulty;
+      sendToLog(state, 'log.offlineBotEnabled', { name: target.name });
+      broadcastRoomUpdate(io, room);
+    } else {
+      if (!target.botTakeover) return;
+      delete target.botTakeover;
+      cancelBotTimer(room, targetId);
+      sendToLog(state, 'log.offlineBotDisabled', { name: target.name });
+      broadcastRoomUpdate(io, room);
+    }
   });
 
   // A seated player switches to spectator mode before the game starts.
@@ -190,11 +324,11 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
         sendToLog(state, 'log.leftLobby', { name: leftName });
       }
       const remainingSockets = io.sockets.adapter.rooms.get(room.id)?.size ?? 0;
-      if (state.boardState.players.length === 0 && remainingSockets === 0) {
+      if (!hasHumanPlayers(state) && remainingSockets === 0) {
         deleteRoom(room.id);
         return;
       }
-      io.to(room.id).emit('update', state);
+      broadcastRoomUpdate(io, room);
       return;
     }
 
@@ -206,12 +340,19 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
     if (state.players[playerId] && !state.boardState.winner) {
       const wasCurrent = state.boardState.currentPlayer.id === playerId;
       eliminatePlayer(state, playerId, 'log.leftGame', wasCurrent, room.pack, room.decks);
+      cancelBotTimer(room, playerId);
       if (deleteFinishedRoomIfEmpty(io, room)) return;
+      if (isRoomEmpty(io, room.id)) {
+        clearBotTimers(room);
+      }
       if (drainAuctionQueue(io, room)) return;
-      io.to(room.id).emit('update', state);
+      broadcastRoomUpdate(io, room);
       return;
     }
 
+    if (isRoomEmpty(io, room.id)) {
+      clearBotTimers(room);
+    }
     deleteFinishedRoomIfEmpty(io, room);
   });
 
@@ -223,24 +364,38 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
     if (!room) return;
     // Once the game has ended and the last socket leaves, drop the room immediately.
     if (deleteFinishedRoomIfEmpty(io, room)) return;
+    if (!room.state.boardState.gameStarted && !hasHumanPlayers(room.state) && isRoomEmpty(io, room.id)) {
+      deleteRoom(room.id);
+      return;
+    }
     const { playerId } = socket.data;
     const player = room.state.players[playerId];
     // Spectators and bankrupt players have no seat to mark.
-    if (!player) return;
+    if (!player) {
+      if (isRoomEmpty(io, room.id)) clearBotTimers(room);
+      return;
+    }
     // Another socket has already taken this seat over.
     if (io.sockets.adapter.rooms.has(playerId)) return;
 
     if (!room.state.boardState.gameStarted) {
       const leftName = removeLobbyPlayer(room, playerId);
+      if (!hasHumanPlayers(room.state) && isRoomEmpty(io, room.id)) {
+        deleteRoom(room.id);
+        return;
+      }
       if (leftName) {
         sendToLog(room.state, 'log.leftLobby', { name: leftName });
-        io.to(room.id).emit('update', room.state);
+        broadcastRoomUpdate(io, room);
       }
       return;
     }
 
     player.disconnectedAt = Date.now();
+    if (isRoomEmpty(io, room.id)) {
+      clearBotTimers(room);
+    }
     sendToLog(room.state, 'log.wentOffline', { name: player.name });
-    io.to(room.id).emit('update', room.state);
+    broadcastRoomUpdate(io, room);
   });
 }
