@@ -16,7 +16,9 @@ import EffectsLayer, { TrailLayer } from './EffectsLayer';
 import Tile from './Tile';
 import Tokens from './Tokens';
 import Track from './Track';
-import { orderOf, tileSpots, trackLayout } from './boardLayout';
+import {
+  bankruptTokenSpot, orderOf, tileSpots, trackLayout,
+} from './boardLayout';
 import getBoardInitState from './BoardInitState';
 import Dice from './Dice';
 import Lobby from './Lobby';
@@ -90,6 +92,15 @@ function Board() {
     const spot = spotOf(id, tokenMoves.anchors[id] ?? state.players[id].currentTile, tokenMoves.anchors);
     return spot ? [{ id, spot }] : [];
   });
+  const bankruptEntries = Object.entries(state.boardState.finishedPlayers)
+    .filter(([, fp]) => typeof fp.lastTile === 'number');
+  const bankruptSpots = bankruptEntries.flatMap(([id, player]) => {
+    const tile = player.lastTile!;
+    const sameTile = bankruptEntries.filter(([, fp]) => fp.lastTile === tile);
+    const index = sameTile.findIndex(([otherId]) => otherId === id);
+    const spot = bankruptTokenSpot(layout, tile, sameTile.length, index);
+    return spot ? [{ id, spot, player }] : [];
+  });
 
   const tiles = useMemo(() => getBoardInitState(pack.tiles), [pack]);
   const [tradeDraft, setTradeDraft] = useState<TradeDraftTarget | null>(null);
@@ -155,7 +166,12 @@ function Board() {
                   <>
                     <Track layout={layout} currentTile={displayPositions[highlightedId] ?? -1} />
                     <TrailLayer />
-                    <Tokens spots={tokenSpots} moving={tokenMoves.moving} elements={tokenElements} />
+                    <Tokens
+                      spots={tokenSpots}
+                      bankruptSpots={bankruptSpots}
+                      moving={tokenMoves.moving}
+                      elements={tokenElements}
+                    />
                   </>
                 )
                 : null}

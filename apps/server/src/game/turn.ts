@@ -150,6 +150,7 @@ const removePlayerSeat = (state: GameState, id: string): boolean => {
   state.boardState.finishedPlayers[id] = {
     name: player.name,
     color: player.color,
+    lastTile: player.currentTile,
     ...(player.avatar ? { avatar: player.avatar } : {}),
   };
   delete state.players[id];

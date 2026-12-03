@@ -1035,4 +1035,16 @@ describe('monopoly completion notifications', () => {
     expect(monopolyLogs).toHaveLength(1);
     expect(monopolyLogs[0].params).toEqual({ name: 'Bob', color: 'brown' });
   });
+
+  it('records lastTile on finishedPlayers when a player goes bankrupt', () => {
+    const state = makeState();
+    addPlayer(state, 'p1', { name: 'Alice', currentTile: 24, accountBalance: 10 });
+    addPlayer(state, 'p2', { name: 'Bob', currentTile: 5, accountBalance: 500 });
+    addPlayer(state, 'p3', { name: 'Carol', currentTile: 10, accountBalance: 500 });
+
+    chargePlayer(state, 'p1', 'bank', 200, 'incomeTax');
+    resolveBankruptcy(state, 'p1', defaultPack);
+
+    expect(state.boardState.finishedPlayers.p1?.lastTile).toBe(24);
+  });
 });

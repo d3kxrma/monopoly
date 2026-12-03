@@ -124,6 +124,7 @@ export interface FinishedPlayer {
   name: string;
   color: string;
   avatar?: string;
+  lastTile?: number;
 }
 
 export interface OwnedProp {

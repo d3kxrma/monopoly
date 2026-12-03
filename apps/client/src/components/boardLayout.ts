@@ -108,3 +108,31 @@ export const tileSpots = ({ segments }: TrackLayout, tile: number, count: number
     return { x: left + (col + 0.5) * pitch, y: top + (row + 0.5) * pitch, size };
   });
 };
+
+// Spot for a bankrupt player's token: shifted inward from their last tile toward
+// the board centre so it stays visible without overlapping the active token track.
+export const bankruptTokenSpot = (
+  layout: TrackLayout,
+  tile: number,
+  count: number,
+  index: number,
+): Spot | undefined => {
+  const base = tileSpots(layout, tile, count)[index];
+  if (!base) return undefined;
+  const side = tileSide(tile);
+  let dx = 0;
+  let dy = 0;
+  if (side === 'bottom') dy = -layout.trackY * 0.95;
+  else if (side === 'top') dy = layout.trackY * 0.95;
+  else if (side === 'left') dx = layout.trackX * 0.95;
+  else if (side === 'right') dx = -layout.trackX * 0.95;
+  else if (tile === 0) { dx = -layout.trackX * 0.85; dy = -layout.trackY * 0.85; }
+  else if (tile === 10) { dx = layout.trackX * 0.85; dy = -layout.trackY * 0.85; }
+  else if (tile === 20) { dx = layout.trackX * 0.85; dy = layout.trackY * 0.85; }
+  else if (tile === 30) { dx = -layout.trackX * 0.85; dy = layout.trackY * 0.85; }
+  return {
+    x: base.x + dx,
+    y: base.y + dy,
+    size: base.size * 0.8,
+  };
+};

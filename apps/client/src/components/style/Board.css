@@ -337,6 +337,13 @@
   box-shadow: 0 0 0 2px var(--accent), var(--shadow-2);
 }
 
+.token--bankrupt {
+  filter: grayscale(1);
+  opacity: 0.45;
+  box-shadow: none;
+  pointer-events: auto;
+}
+
 /* ---- Small shared bits ---- */
 
 /* The trails canvas: inside the board, over the track but under the tokens. */
