@@ -139,6 +139,7 @@
 
     "winner.title": "Гру завершено!",
     "winner.name": "{name} перемагає!",
+    "winner.restartLobby": "Перезапустити лобі",
 
     "tileInfo.owner": "Власник: {name}",
     "tileInfo.mortgaged": "У заставі, рента не стягується",
@@ -202,6 +203,7 @@
     "log.backOnline": "{name} знову онлайн.",
     "log.turnSkipped": "{name} офлайн, хід пропущено.",
     "log.gameStarted": "Гра почалася! Удачі, гравці!",
+    "log.lobbyRestarted": "{name} перезапустив(ла) лобі для нової гри.",
     "log.rolled": "{name} викидає {result}!",
     "log.rollsAgain": "{name} викидає дубль і кидає ще раз!",
     "log.threeDoubles": "{name} викидає третій дубль поспіль і йде до в’язниці.",

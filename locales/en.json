@@ -139,6 +139,7 @@
 
     "winner.title": "Game over!",
     "winner.name": "{name} wins!",
+    "winner.restartLobby": "Restart Lobby",
 
     "tileInfo.owner": "Owner: {name}",
     "tileInfo.mortgaged": "Mortgaged, no rent collected",
@@ -202,6 +203,7 @@
     "log.backOnline": "{name} is back online.",
     "log.turnSkipped": "{name} is offline, turn skipped.",
     "log.gameStarted": "The game has started! Good luck, players!",
+    "log.lobbyRestarted": "{name} restarted the lobby for a new game.",
     "log.rolled": "{name} rolls {result}!",
     "log.rollsAgain": "{name} rolls a double and rolls again!",
     "log.threeDoubles": "{name} rolls a third double in a row and goes to jail.",

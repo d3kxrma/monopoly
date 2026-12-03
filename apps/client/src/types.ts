@@ -23,6 +23,7 @@ export interface SocketFunctions {
   payDebt: () => void;
   declareBankruptcy: () => void;
   startGame: () => void;
+  restartLobby: () => void;
   kickPlayer: (targetId: string) => void;
   becomeSpectator: () => void;
   buildHouse: (tileID: number) => void;

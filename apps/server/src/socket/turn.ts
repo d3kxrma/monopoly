@@ -12,7 +12,7 @@ import {
   determineStartingOrder,
   logNewMonopolies,
 } from '../game';
-import { getRoom, MIN_PLAYERS_TO_START } from '../rooms';
+import { getRoom, MIN_PLAYERS_TO_START, resetRoomForLobby } from '../rooms';
 import { drainAuctionQueue } from './auction';
 import { reject, type AppServer, type AppSocket } from './types';
 
@@ -35,6 +35,24 @@ export function registerTurnHandlers(io: AppServer, socket: AppSocket): void {
     sendToLog(state, 'log.gameStarted');
     determineStartingOrder(state);
     io.to(room.id).emit('update', state);
+  });
+
+  // Reset a finished (or active) game back to the Lobby with all players restored (host only).
+  socket.on('restart lobby', () => {
+    const room = getRoom(socket.data.roomId);
+    if (!room) return;
+    const { state } = room;
+    const { playerId } = socket.data;
+    const caller = state.players[playerId] ?? state.boardState.finishedPlayers[playerId];
+    if (!caller) return;
+    const hostId = state.boardState.players[0];
+    if (hostId && hostId !== playerId) {
+      reject(socket, 'rejected.hostOnly');
+      return;
+    }
+    resetRoomForLobby(room);
+    sendToLog(room.state, 'log.lobbyRestarted', { name: caller.name });
+    io.to(room.id).emit('update', room.state);
   });
 
   // Roll the dice (server-authoritative).

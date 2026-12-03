@@ -35,6 +35,7 @@ const socketFunctions: SocketFunctions = {
   payDebt: () => socket.emit('pay debt'),
   declareBankruptcy: () => socket.emit('declare bankruptcy'),
   startGame: () => socket.emit('start game', ''),
+  restartLobby: () => socket.emit('restart lobby'),
   kickPlayer: (targetId) => socket.emit('kick player', targetId),
   becomeSpectator: () => socket.emit('become spectator'),
   buildHouse: (tileID) => socket.emit('build house', tileID),

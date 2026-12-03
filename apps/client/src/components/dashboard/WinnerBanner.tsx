@@ -8,8 +8,14 @@ import { useModalMotion } from './useModalMotion';
 
 // Game-over modal announcing the last player standing.
 export default function WinnerBanner() {
-  const { state } = useContext(stateContext);
+  const { state, socketFunctions, playerId } = useContext(stateContext);
   const { backdropMotion, modalMotion } = useModalMotion();
+  const hostId = state.boardState.players[0];
+  const canRestart = typeof playerId === 'string' && (
+    hostId
+      ? hostId === playerId
+      : Boolean(state.players[playerId] || state.boardState.finishedPlayers[playerId])
+  );
 
   return (
     <AnimatePresence>
@@ -27,6 +33,17 @@ export default function WinnerBanner() {
                 />
                 {t('winner.name', { name: state.boardState.winner.name })}
               </p>
+              {canRestart
+                ? (
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--big"
+                    onClick={() => socketFunctions.restartLobby()}
+                  >
+                    {t('winner.restartLobby')}
+                  </button>
+                )
+                : null}
             </motion.div>
           </motion.div>
         )

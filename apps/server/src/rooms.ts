@@ -108,6 +108,50 @@ export const deleteRoom = (id: string): void => {
   rooms.delete(id);
 };
 
+// Reset a room back to the Lobby for a new match while preserving players,
+// their names, colours, avatars, and reconnect tokens.
+export const resetRoomForLobby = (room: Room): void => {
+  if (room.auctionTimer) {
+    clearInterval(room.auctionTimer);
+    room.auctionTimer = undefined;
+  }
+
+  const prevPlayers = room.state.players;
+  const prevFinished = room.state.boardState.finishedPlayers;
+  const orderedIds = [
+    ...room.state.boardState.players,
+    ...Object.keys(prevPlayers).filter((id) => !room.state.boardState.players.includes(id)),
+    ...Object.keys(prevFinished).filter((id) => !prevPlayers[id]),
+  ];
+
+  const nextState = freshState();
+  const usedColors = new Set<string>();
+
+  orderedIds.forEach((id) => {
+    const active = prevPlayers[id];
+    const finished = prevFinished[id];
+    const source = active ?? finished;
+    if (!source) return;
+    usedColors.add(source.color);
+    nextState.players[id] = {
+      name: source.name,
+      currentTile: 0,
+      color: source.color,
+      accountBalance: 1500,
+      isJail: false,
+      jailRounds: 0,
+      getOutOfJailCards: 0,
+      ...(source.avatar ? { avatar: source.avatar } : {}),
+      ...(active?.disconnectedAt !== undefined ? { disconnectedAt: active.disconnectedAt } : {}),
+    };
+  });
+
+  nextState.boardState.players = Object.keys(nextState.players);
+  room.state = nextState;
+  room.decks = createDecks(room.pack);
+  room.colors = freshColors().filter((c) => !usedColors.has(c));
+};
+
 export const parseAvatarDataUrl = (raw: unknown): AvatarData | null => {
   if (typeof raw !== 'string') return null;
   const match = DATA_URL_RE.exec(raw);
