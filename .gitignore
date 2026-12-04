@@ -111,3 +111,8 @@ dist
 packs/*
 !packs/default/
 !packs/README.md
+
+# Private music styles (only default music is tracked)
+music/*
+!music/default/
+!music/README.md

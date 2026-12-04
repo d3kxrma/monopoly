@@ -1,4 +1,5 @@
 import { createServer } from './createServer';
+import { initMusic } from './music';
 import { initPacks } from './packs';
 import { registerSocketHandlers } from './socket';
 import { registerAuth } from './socket/auth';
@@ -11,6 +12,7 @@ if (!TEAM_PASSWORD) {
 }
 
 initPacks();
+initMusic();
 
 const { server, io } = createServer();
 

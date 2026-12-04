@@ -31,7 +31,7 @@ import { getBackOfCards, type BackCard } from './backOfCards';
 import { t, useLocale } from '../i18n';
 import { useActivePack } from '../packStore';
 import { useToast } from './Toast';
-import { soundManager } from '../sound/soundManager';
+import { loadMusicStyles, soundManager } from '../sound/soundManager';
 import type { TradeDraftTarget } from '../types';
 
 const reducer = (state: BackCard[], action: CardFlipAction): BackCard[] => {
@@ -62,6 +62,8 @@ function Board() {
 
   // Start/stop background music while the player is inside a room.
   useEffect(() => {
+    const apiBase = typeof __SOCKET_URL__ !== 'undefined' ? __SOCKET_URL__.replace(/\/$/, '') : '';
+    void loadMusicStyles(apiBase);
     soundManager.setMusicActive(true);
     return () => soundManager.setMusicActive(false);
   }, []);

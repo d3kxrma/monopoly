@@ -421,6 +421,8 @@
     "settings.sfxVolume": "Effects volume",
     "settings.music": "Background music",
     "settings.musicVolume": "Music volume",
+    "settings.musicStyle": "Music style",
+    "settings.musicStyleDefault": "Default",
 
     "profile.title": "Profile: {name}",
     "profile.balance": "Balance",

@@ -30,10 +30,12 @@ FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 ENV CLIENT_DIST=/app/client/dist
 ENV PACKS_DIR=/app/packs
+ENV MUSIC_DIR=/app/music
 WORKDIR /app
 
 COPY --from=build --chown=node:node /prod ./server
 COPY --from=build --chown=node:node /app/packs ./packs
+COPY --from=build --chown=node:node /app/music ./music
 COPY --from=build --chown=node:node /app/apps/client/dist ./client/dist
 
 USER node

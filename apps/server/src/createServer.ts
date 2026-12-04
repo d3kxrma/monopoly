@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { Server } from 'socket.io';
 import rateLimit from 'express-rate-limit';
 import { getRoomAvatar } from './rooms';
+import { getAvailableMusicStyles, getMusicTrackPath } from './music';
 import { getAvailablePackNames, getPackLogoPath } from './packs';
 import type { AppServer } from './socket/types';
 
@@ -57,6 +58,29 @@ export function createServer(): { server: HttpServer; io: AppServer } {
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.sendFile(logoPath);
+  });
+
+  // List music styles discovered in the `music/` directory.
+  app.get('/api/music', (_req, res) => {
+    if (typeof corsOrigin === 'string') {
+      res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    }
+    res.json({ styles: getAvailableMusicStyles() });
+  });
+
+  // Serve audio tracks bundled inside `music/<styleName>/<fileName>`.
+  app.get('/api/music/:styleName/:fileName', (req, res) => {
+    const trackPath = getMusicTrackPath(req.params.styleName, req.params.fileName);
+    if (!trackPath) {
+      res.status(404).end();
+      return;
+    }
+    if (typeof corsOrigin === 'string') {
+      res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.sendFile(trackPath);
   });
 
   // Serve room-scoped player avatars; returns 404 once the room is deleted.

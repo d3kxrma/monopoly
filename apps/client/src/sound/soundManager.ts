@@ -19,18 +19,39 @@ export const DEFAULT_VOLUME = 0.6;
 
 export const MUSIC_VOLUME_KEY = 'musicVolume';
 export const MUSIC_MUTED_KEY = 'musicMuted';
+export const MUSIC_STYLE_KEY = 'musicStyle';
 export const DEFAULT_MUSIC_VOLUME = 0.25;
+export const DEFAULT_MUSIC_STYLE = 'default';
 
 export interface SoundStorage {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
 }
 
+export interface MusicStyle {
+  name: string;
+  tracks: string[];
+}
+
+export interface AudioPlayerLike {
+  src: string;
+  volume: number;
+  currentTime: number;
+  play: () => Promise<void> | void;
+  pause: () => void;
+  addEventListener: (event: 'ended' | 'error', listener: () => void) => void;
+  removeEventListener: (event: 'ended' | 'error', listener: () => void) => void;
+}
+
+export type AudioFactory = () => AudioPlayerLike | null;
+
 export interface SoundSnapshot {
   volume: number;
   muted: boolean;
   musicVolume: number;
   musicMuted: boolean;
+  musicStyle: string;
+  musicStyles: MusicStyle[];
 }
 
 export const clampVolume = (value: number, fallback = DEFAULT_VOLUME): number => {
@@ -45,6 +66,10 @@ function getDefaultStorage(): SoundStorage | undefined {
     return undefined;
   }
 }
+
+const defaultAudioFactory: AudioFactory = () => (
+  typeof Audio !== 'undefined' ? new Audio() : null
+);
 
 interface ToneSpec {
   freq: number;
@@ -110,7 +135,8 @@ const SOUND_PATTERNS: Record<SoundName, ToneSpec[]> = {
   ],
 };
 
-// Warm lounge chord progression (Cmaj7 -> Am7 -> Fmaj7 -> G6) played softly in a loop.
+// Warm lounge chord progression (Cmaj7 -> Am7 -> Fmaj7 -> G6) played softly in a loop
+// when the selected music style has no audio files (e.g. empty `music/default/`).
 const MUSIC_BAR_SECONDS = 2.4;
 const MUSIC_CHORDS: number[][] = [
   [130.81, 261.63, 329.63, 392.0, 493.88],
@@ -119,7 +145,14 @@ const MUSIC_CHORDS: number[][] = [
   [98.0, 196.0, 246.94, 293.66, 329.63],
 ];
 
-export function createSoundManager(storage: SoundStorage | undefined = getDefaultStorage()) {
+const tracksEqual = (a: string[], b: string[]): boolean => (
+  a.length === b.length && a.every((url, idx) => url === b[idx])
+);
+
+export function createSoundManager(
+  storage: SoundStorage | undefined = getDefaultStorage(),
+  createAudio: AudioFactory = defaultAudioFactory,
+) {
   const loadNumber = (key: string, fallback: number): number => {
     try {
       const raw = storage?.getItem(key);
@@ -140,11 +173,25 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
     }
   };
 
+  const loadString = (key: string, fallback: string): string => {
+    try {
+      const raw = storage?.getItem(key);
+      if (raw !== null && raw !== undefined && raw.trim() !== '') {
+        return raw;
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+    return fallback;
+  };
+
   let snapshot: SoundSnapshot = {
     volume: loadNumber(SOUND_VOLUME_KEY, DEFAULT_VOLUME),
     muted: loadBool(SOUND_MUTED_KEY),
     musicVolume: loadNumber(MUSIC_VOLUME_KEY, DEFAULT_MUSIC_VOLUME),
     musicMuted: loadBool(MUSIC_MUTED_KEY),
+    musicStyle: loadString(MUSIC_STYLE_KEY, DEFAULT_MUSIC_STYLE),
+    musicStyles: [{ name: DEFAULT_MUSIC_STYLE, tracks: [] }],
   };
 
   const listeners = new Set<() => void>();
@@ -153,6 +200,10 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
   let musicFilter: BiquadFilterNode | null = null;
   let musicTimer: ReturnType<typeof setInterval> | null = null;
   let chordIndex = 0;
+  let audioEl: AudioPlayerLike | null = null;
+  let currentTrackUrl = '';
+  let trackIndex = 0;
+  let consecutiveTrackErrors = 0;
   let musicActive = false;
   let unlocked = false;
   let pageHidden = typeof document !== 'undefined' ? document.hidden : false;
@@ -160,6 +211,12 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
 
   const notify = () => {
     listeners.forEach((fn) => fn());
+  };
+
+  const getActiveTracks = (): string[] => {
+    const style = snapshot.musicStyles.find((s) => s.name === snapshot.musicStyle)
+      ?? snapshot.musicStyles[0];
+    return style?.tracks ?? [];
   };
 
   const ensureContext = (): AudioContext | null => {
@@ -194,9 +251,13 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
   };
 
   const updateMusicGain = () => {
-    if (!ctx || !musicGain) return;
     const target = snapshot.musicMuted ? 0 : snapshot.musicVolume;
-    musicGain.gain.setTargetAtTime(target, ctx.currentTime, 0.05);
+    if (ctx && musicGain) {
+      musicGain.gain.setTargetAtTime(target, ctx.currentTime, 0.05);
+    }
+    if (audioEl) {
+      audioEl.volume = target;
+    }
   };
 
   const scheduleChord = (audioCtx: AudioContext) => {
@@ -223,14 +284,69 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
     });
   };
 
-  const stopMusicLoop = () => {
+  const stopSynthLoop = () => {
     if (musicTimer !== null) {
       clearInterval(musicTimer);
       musicTimer = null;
     }
-    musicPlaying = false;
     if (ctx && musicGain) {
       musicGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    }
+  };
+
+  const startTrackAt = (tracks: string[], index: number, forceRestart = false) => {
+    if (!audioEl) {
+      audioEl = createAudio();
+      if (!audioEl) return;
+      audioEl.addEventListener('ended', handleTrackEnded);
+      audioEl.addEventListener('error', handleTrackError);
+    }
+    const safeIdx = ((index % tracks.length) + tracks.length) % tracks.length;
+    trackIndex = safeIdx;
+    const targetUrl = tracks[safeIdx];
+    audioEl.volume = snapshot.musicMuted ? 0 : snapshot.musicVolume;
+    if (currentTrackUrl !== targetUrl) {
+      currentTrackUrl = targetUrl;
+      audioEl.src = targetUrl;
+      audioEl.currentTime = 0;
+    } else if (forceRestart) {
+      audioEl.currentTime = 0;
+    }
+    const playResult = audioEl.play();
+    if (playResult && typeof playResult.catch === 'function') {
+      void playResult.catch(() => {});
+    }
+  };
+
+  const handleTrackEnded = () => {
+    consecutiveTrackErrors = 0;
+    if (!musicPlaying) return;
+    const tracks = getActiveTracks();
+    if (tracks.length === 0) return;
+    startTrackAt(tracks, (trackIndex + 1) % tracks.length, true);
+  };
+
+  const handleTrackError = () => {
+    if (!musicPlaying) return;
+    const tracks = getActiveTracks();
+    consecutiveTrackErrors += 1;
+    if (tracks.length === 0 || consecutiveTrackErrors >= tracks.length) {
+      return;
+    }
+    startTrackAt(tracks, (trackIndex + 1) % tracks.length, true);
+  };
+
+  const pauseAudioTrack = (resetTrack = false) => {
+    if (audioEl) {
+      audioEl.pause();
+      if (resetTrack) {
+        audioEl.currentTime = 0;
+      }
+    }
+    if (resetTrack) {
+      currentTrackUrl = '';
+      trackIndex = 0;
+      consecutiveTrackErrors = 0;
     }
   };
 
@@ -242,11 +358,21 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
       && snapshot.musicVolume > 0;
 
     if (!shouldPlay) {
-      stopMusicLoop();
+      stopSynthLoop();
+      pauseAudioTrack(false);
+      musicPlaying = false;
       return;
     }
 
     musicPlaying = true;
+    const tracks = getActiveTracks();
+    if (tracks.length > 0) {
+      stopSynthLoop();
+      startTrackAt(tracks, trackIndex, false);
+      return;
+    }
+
+    pauseAudioTrack(false);
     const audioCtx = ensureContext();
     if (!audioCtx) return;
     ensureMusicBus(audioCtx);
@@ -332,7 +458,56 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
 
   const toggleMusicMuted = () => setMusicMuted(!snapshot.musicMuted);
 
+  const setMusicStyle = (nextStyle: string) => {
+    const trimmed = nextStyle.trim();
+    if (!trimmed || trimmed === snapshot.musicStyle) return;
+    snapshot = { ...snapshot, musicStyle: trimmed };
+    try {
+      storage?.setItem(MUSIC_STYLE_KEY, trimmed);
+    } catch {
+      // Ignore storage errors.
+    }
+    pauseAudioTrack(true);
+    stopSynthLoop();
+    syncMusicPlayback();
+    notify();
+  };
+
+  const setMusicStyles = (styles: MusicStyle[]) => {
+    const normalized: MusicStyle[] = styles.length > 0
+      ? styles.map((s) => ({ name: s.name, tracks: [...s.tracks] }))
+      : [{ name: DEFAULT_MUSIC_STYLE, tracks: [] }];
+
+    const prevTracks = getActiveTracks();
+    const hasCurrent = normalized.some((s) => s.name === snapshot.musicStyle);
+    const nextStyle = hasCurrent ? snapshot.musicStyle : normalized[0].name;
+
+    snapshot = {
+      ...snapshot,
+      musicStyles: normalized,
+      musicStyle: nextStyle,
+    };
+
+    if (!hasCurrent) {
+      try {
+        storage?.setItem(MUSIC_STYLE_KEY, nextStyle);
+      } catch {
+        // Ignore storage errors.
+      }
+    }
+
+    const nextTracks = getActiveTracks();
+    if (!tracksEqual(prevTracks, nextTracks)) {
+      pauseAudioTrack(true);
+      stopSynthLoop();
+    }
+    syncMusicPlayback();
+    notify();
+  };
+
   const isMusicPlaying = (): boolean => musicPlaying;
+
+  const getCurrentTrackUrl = (): string => currentTrackUrl;
 
   const getSnapshot = (): SoundSnapshot => snapshot;
 
@@ -385,9 +560,12 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
     setMusicVolume,
     setMusicMuted,
     toggleMusicMuted,
+    setMusicStyle,
+    setMusicStyles,
     setMusicActive,
     handleVisibilityChange,
     isMusicPlaying,
+    getCurrentTrackUrl,
     subscribe,
     unlock,
     play,
@@ -395,6 +573,37 @@ export function createSoundManager(storage: SoundStorage | undefined = getDefaul
 }
 
 export const soundManager = createSoundManager();
+
+let musicStylesPromise: Promise<MusicStyle[]> | null = null;
+
+export const loadMusicStyles = (apiBase = ''): Promise<MusicStyle[]> => {
+  if (musicStylesPromise) return musicStylesPromise;
+  const base = apiBase.replace(/\/$/, '');
+  musicStylesPromise = fetch(`${base}/api/music`)
+    .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed to load music styles'))))
+    .then((data: { styles?: unknown }) => {
+      const list: MusicStyle[] = Array.isArray(data.styles)
+        ? data.styles.filter((item): item is MusicStyle => (
+          typeof item === 'object'
+          && item !== null
+          && typeof (item as MusicStyle).name === 'string'
+          && Array.isArray((item as MusicStyle).tracks)
+        )).map((item) => ({
+          name: item.name,
+          tracks: item.tracks
+            .filter((track): track is string => typeof track === 'string')
+            .map((track) => (base && track.startsWith('/') ? `${base}${track}` : track)),
+        }))
+        : [];
+      soundManager.setMusicStyles(list);
+      return list;
+    })
+    .catch(() => {
+      musicStylesPromise = null;
+      return soundManager.getSnapshot().musicStyles;
+    });
+  return musicStylesPromise;
+};
 
 // Unlock Web Audio on the first user gesture and pause music when tab is hidden.
 if (typeof window !== 'undefined') {

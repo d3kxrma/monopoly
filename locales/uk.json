@@ -421,6 +421,8 @@
     "settings.sfxVolume": "Гучність ефектів",
     "settings.music": "Фонова музика",
     "settings.musicVolume": "Гучність музики",
+    "settings.musicStyle": "Стиль музики",
+    "settings.musicStyleDefault": "Стандартна",
 
     "profile.title": "Профіль: {name}",
     "profile.balance": "Баланс",

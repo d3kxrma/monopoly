@@ -1,13 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { setEffectsOn } from '../effects/effects';
 import { useEffectsOn } from './EffectsToggle';
-import { soundManager } from '../sound/soundManager';
+import { loadMusicStyles, soundManager } from '../sound/soundManager';
 import { t } from '../i18n';
 import Icon from './Icon';
 
+const apiBase = typeof __SOCKET_URL__ !== 'undefined' ? __SOCKET_URL__.replace(/\/$/, '') : '';
+
 type AudioController = Pick<
   typeof soundManager,
-  'getSnapshot' | 'unlock' | 'setMuted' | 'setVolume' | 'setMusicMuted' | 'setMusicVolume'
+  'getSnapshot' | 'unlock' | 'setMuted' | 'setVolume' | 'setMusicMuted' | 'setMusicVolume' | 'setMusicStyle'
 >;
 
 export const applySfxVolumeChange = (manager: AudioController, value: number): void => {
@@ -22,15 +24,24 @@ export const applyMusicVolumeChange = (manager: AudioController, value: number):
   manager.setMusicVolume(value);
 };
 
+export const applyMusicStyleChange = (manager: AudioController, style: string): void => {
+  manager.unlock();
+  manager.setMusicStyle(style);
+};
+
 export default function SettingsMenu() {
   const [open, setOpen] = useState(false);
   const effectsEnabled = useEffectsOn();
   const {
-    volume, muted, musicVolume, musicMuted,
+    volume, muted, musicVolume, musicMuted, musicStyle, musicStyles,
   } = useSyncExternalStore(
     soundManager.subscribe,
     soundManager.getSnapshot,
   );
+
+  useEffect(() => {
+    void loadMusicStyles(apiBase);
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -163,6 +174,22 @@ export default function SettingsMenu() {
                       {Math.round(effectiveMusicVolume * 100)}
                       %
                     </span>
+                  </label>
+                  <label className="settings-select-row">
+                    <span className="settings-select-row__label">{t('settings.musicStyle')}</span>
+                    <select
+                      className="settings-select"
+                      name="settings-music-style"
+                      value={musicStyle}
+                      aria-label={t('settings.musicStyle')}
+                      onChange={(e) => applyMusicStyleChange(soundManager, e.target.value)}
+                    >
+                      {musicStyles.map((style) => (
+                        <option key={style.name} value={style.name}>
+                          {style.name === 'default' ? t('settings.musicStyleDefault') : style.name}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                 </div>
               </div>

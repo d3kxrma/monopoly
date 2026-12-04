@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createSoundManager, type SoundStorage } from '../sound/soundManager';
-import { applyMusicVolumeChange, applySfxVolumeChange } from './SettingsMenu';
+import { createSoundManager, DEFAULT_MUSIC_STYLE, type SoundStorage } from '../sound/soundManager';
+import { applyMusicStyleChange, applyMusicVolumeChange, applySfxVolumeChange } from './SettingsMenu';
 
 const createMemoryStorage = (): SoundStorage => {
   const data = new Map<string, string>();
@@ -24,6 +24,8 @@ describe('SettingsMenu audio channel helpers', () => {
       muted: false,
       musicVolume: 0.2,
       musicMuted: true,
+      musicStyle: DEFAULT_MUSIC_STYLE,
+      musicStyles: [{ name: DEFAULT_MUSIC_STYLE, tracks: [] }],
     });
   });
 
@@ -40,6 +42,8 @@ describe('SettingsMenu audio channel helpers', () => {
       muted: true,
       musicVolume: 0.6,
       musicMuted: false,
+      musicStyle: DEFAULT_MUSIC_STYLE,
+      musicStyles: [{ name: DEFAULT_MUSIC_STYLE, tracks: [] }],
     });
   });
 
@@ -53,5 +57,17 @@ describe('SettingsMenu audio channel helpers', () => {
 
     expect(mgr.getSnapshot().muted).toBe(true);
     expect(mgr.getSnapshot().musicMuted).toBe(true);
+  });
+
+  it('changes selected music style without affecting volumes or mute state', () => {
+    const mgr = createSoundManager(createMemoryStorage());
+    mgr.setMusicStyles([
+      { name: 'default', tracks: [] },
+      { name: 'jazz', tracks: ['/api/music/jazz/01.mp3'] },
+    ]);
+
+    applyMusicStyleChange(mgr, 'jazz');
+
+    expect(mgr.getSnapshot().musicStyle).toBe('jazz');
   });
 });
