@@ -160,7 +160,7 @@ export const cardText = (cardRef: string): string => {
   return interpolate(cardRef);
 };
 
-// "1 будинок", "2 будинки", "5 будинків" (uk) or "1 house", "2 houses" (en).
+// Formats a count with the locale's plural form (e.g. "1 house", "2 houses", or 3-form Slavic plurals).
 export const plural = (count: number, key: string): string => {
   const forms = t(key).split('|');
   const category = getPluralRules(getLocaleData().numberLocale).select(Math.abs(count));

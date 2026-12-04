@@ -100,7 +100,7 @@ export function registerPlayerHandlers(io: AppServer, socket: AppSocket): void {
     }
 
     const seatId = existingRoom?.tokens.get(rawToken);
-    const newName = sanitizeName(rawName) || 'Гравець';
+    const newName = sanitizeName(rawName) || 'Player';
 
     if (!seatId && existingRoom && isNameTaken(existingRoom.state, newName)) {
       socket.emit('join error', 'error.nameTaken');

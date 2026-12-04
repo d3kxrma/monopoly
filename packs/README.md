@@ -1,33 +1,33 @@
-# Набори карток / Card Packs
+# Card Packs
 
-У цій теці зберігаються тематичні набори гри — бізнеси/вулиці на дошці та колоди карток «Шанс» і «Скарбниця». Загальні фрази інтерфейсу та валюта налаштовуються окремо в теці `locales/`.
+This directory stores themed game packs — board properties/streets and the Chance and Community Chest card decks. General UI strings and currency formatting are configured separately in `locales/`.
 
-Кожна підтека в `packs/` автоматично розпізнається сервером як окремий набір. Назва теки відображається в селекті вибору набору при створенні гри.
+Every subfolder in `packs/` is automatically discovered by the server as a separate pack. The folder name is displayed in the pack selector when creating a room.
 
-Якщо набір не проходить валідацію (відсутній файл, невалідний JSON або помилка структури), сервер виведе причину в логи й не додасть цей набір до списку вибору.
+If a pack fails validation (missing file, invalid JSON, or schema error), the server logs the reason and omits the pack from the selection list.
 
-## Файли набору (`packs/<назва>/`)
+## Pack files (`packs/<name>/`)
 
-- `tiles.json` — масив із рівно 40 клітинок дошки (індекси `0..39`, де `tiles[0].tileType === "start"` і `tiles[10].tileType === "jail"`).
-  - `name` — назва клітинки (рядок `"Мій бізнес"` або об'єкт `{ "uk": "...", "en": "..." }`). Якщо не вказано, береться стандартна назва з `locales/` за типом клітинки або `nameKey`.
-  - `shortName` і `badge` — опціонально, коротка назва + бейдж на клітинці (напр. `shortName: "Metro"`, `badge: "PRO"`).
-  - `logo` — назва файлу логотипа в теці `packs/<назва>/logos/` (напр. `"my-brand.png"`). Якщо файлу немає, логотип просто не відображається.
-  - `icon` — вбудована іконка для залізниць/підприємств (`railroad`, `electric`, `water`, `server`, `network`, `storage`, `chart`, `backup`, `vault` тощо).
+- `tiles.json` — array of exactly 40 board tiles (indices `0..39`, where `tiles[0].tileType === "start"` and `tiles[10].tileType === "jail"`).
+  - `name` — tile name (a string `"My Business"` or a localized object `{ "uk": "...", "en": "..." }`). If omitted, falls back to the default localized name from `locales/` by tile type or `nameKey`.
+  - `shortName` and `badge` — optional short label and badge displayed on the tile (e.g. `shortName: "Metro"`, `badge: "PRO"`).
+  - `logo` — filename of a logo image located in `packs/<name>/logos/` (e.g. `"my-brand.png"`). If the file is missing, no logo is rendered.
+  - `icon` — built-in icon for railroads/utilities (`railroad`, `electric`, `water`, `server`, `network`, `storage`, `chart`, `backup`, `vault`, etc.).
   - `tileType` — `start`, `normal`, `chest`, `chance`, `expense`, `railroad`, `jail`, `gojail`, `company`, `parking`.
-  - `color` — колір групи (`brown`, `lightblue`, `pink`, `orange`, `red`, `yellow`, `green`, `blue`, `railroad`).
-  - `price`, `rent`, `rentTiers` (масив із 5 чисел: 1–4 будинки та готель), `houseCost`.
+  - `color` — colour group (`brown`, `lightblue`, `pink`, `orange`, `red`, `yellow`, `green`, `blue`, `railroad`).
+  - `price`, `rent`, `rentTiers` (array of 5 numbers: 1–4 houses and hotel), `houseCost`.
 
-- `chanceCards.json` та `chestCards.json` — непорожні масиви карток «Шанс» і «Скарбниця».
-  - `text` — текст картки (рядок або об'єкт `{ "uk": "...", "en": "..." }`). Підтримує плейсхолдери `{money:200}` та `{currency}` для автоматичного форматування валюти.
-  - `id` — опціональний унікальний ідентифікатор картки.
-  - `task` — опціональна позначка/тег на картці.
-  - Ефекти (усі опціональні, можна комбінувати):
-    - `reward` — отримати суму з банку
-    - `penalty` — сплатити суму банку
-    - `moveToTile` — перейти на клітинку за індексом (`0..39`)
-    - `moveBy` — зсунутися на N клітинок (від'ємне = назад)
-    - `goToJail` — відправитися у в'язницю (`true`)
-    - `collectFromEachPlayer` — зібрати суму з кожного гравця
-    - `payEachPlayer` — сплатити суму кожному гравцеві
-    - `getOutOfJailFree` — отримати картку звільнення з в'язниці (`true`)
-    - `payPerHouse` / `payPerHotel` — сплатити за кожен будинок / готель
+- `chanceCards.json` and `chestCards.json` — non-empty arrays of Chance and Community Chest cards.
+  - `text` — card text (a string or a localized object `{ "uk": "...", "en": "..." }`). Supports `{money:200}` and `{currency}` placeholders for automatic currency formatting.
+  - `id` — optional unique card identifier.
+  - `task` — optional tag/label shown on the card.
+  - Effects (all optional and combinable):
+    - `reward` — receive amount from the Bank
+    - `penalty` — pay amount to the Bank
+    - `moveToTile` — move to tile index (`0..39`)
+    - `moveBy` — move by N tiles (negative = backwards)
+    - `goToJail` — go directly to Jail (`true`)
+    - `collectFromEachPlayer` — collect amount from each player
+    - `payEachPlayer` — pay amount to each player
+    - `getOutOfJailFree` — receive a Get Out of Jail Free card (`true`)
+    - `payPerHouse` / `payPerHotel` — pay per owned house / hotel
